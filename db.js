@@ -1,7 +1,7 @@
 /* 서버(Firebase) 연결. 화면(app.js)은 이 DB 객체만 씁니다. 시험용 서버는 이 파일을 localdb.js로 바꿔 끼웁니다. */
 (function () {
   const mail = s => s.toLowerCase() + '@' + CFG.domain;
-  let auth, rtdb, msg, token = null;
+  let auth, rtdb, msg, token = null, starting = null;
 
   window.DB = {
     init(onUser) {
@@ -36,11 +36,25 @@
     /* 앱이 꺼져 있을 때도 오는 알림 */
     pushReady: () => !!(CFG.vapidKey && CFG.pushUrl && 'Notification' in window && 'PushManager' in window && firebase.messaging.isSupported()),
     pushOn: () => !!token,
-    async pushStart(reg) {
-      msg = msg || firebase.messaging();
-      const t = await msg.getToken({ vapidKey: CFG.vapidKey, serviceWorkerRegistration: reg });
-      await rtdb.ref('tokens/' + auth.currentUser.uid + '/' + t).set(DB.now());
-      token = t;   // 서버에 등록까지 끝나야 '켜짐'
+    pushStart(reg) {
+      if (starting) return starting;   // 앱 시작과 버튼이 겹쳐도 한 번만
+      const run = async () => {
+        msg = msg || firebase.messaging();
+        const get = () => msg.getToken({ vapidKey: CFG.vapidKey, serviceWorkerRegistration: reg });
+        let t;
+        try { t = await get(); }
+        catch (e) {   // 이 기기에 남은 옛 등록을 지우고 한 번 더
+          console.warn('push retry', e);
+          const s = await reg.pushManager.getSubscription(); if (s) await s.unsubscribe();
+          t = await get();
+        }
+        await rtdb.ref('tokens/' + auth.currentUser.uid + '/' + t).set(DB.now());
+        token = t;   // 서버에 등록까지 끝나야 '켜짐'
+      };
+      let timer;
+      const late = new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error('30초 동안 응답 없음'), { code: 'timeout' })), 30000); });
+      starting = Promise.race([run(), late]).finally(() => { clearTimeout(timer); starting = null; });
+      return starting;
     },
     async pushOff() {
       if (!token) return;
