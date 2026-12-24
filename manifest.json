@@ -1,0 +1,17 @@
+{
+  "name": "시티오씨엘 현장 공조",
+  "short_name": "씨엘 공조",
+  "description": "시티오씨엘 7·8·9단지·인프라 자재 현황과 긴급 대여",
+  "lang": "ko",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f6",
+  "theme_color": "#1c2a35",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

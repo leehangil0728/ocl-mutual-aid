@@ -1,0 +1,30 @@
+/* 설정 파일 — 배포할 때 이 파일의 빈칸만 채웁니다. (설치_안내.md 참고) */
+window.CFG = {
+  /* Firebase 콘솔 → 프로젝트 설정 → 내 앱(웹) → firebaseConfig */
+  firebase: {
+    apiKey: 'AIzaSyBKQ9LECMqz_A5J6ZnK-hU5m5HHDsH8n-k',
+    authDomain: 'ocl-mutual-aid.firebaseapp.com',
+    databaseURL: 'https://ocl-mutual-aid-default-rtdb.asia-southeast1.firebasedatabase.app',
+    projectId: 'ocl-mutual-aid',
+    storageBucket: 'ocl-mutual-aid.firebasestorage.app',
+    messagingSenderId: '323632824268',
+    appId: '1:323632824268:web:e2786933eada19bb586769',
+  },
+  /* Firebase 콘솔 → 클라우드 메시징 → 웹 푸시 인증서(키 쌍) */
+  vapidKey: 'BHHkuijlMTJDeExhJjrSnwc8Iba_x-1_aitPPLC1z9ekkFOS3vJxCkE3ukO3zcadYeZGslhKjCHFW9szslhjpaA',
+  /* Apps Script 알림 서버 주소(https://script.google.com/macros/s/.../exec) */
+  pushUrl: '',
+
+  /* 로그인용 내부 주소. database.rules.json 과 같아야 하므로 바꾸지 마세요. */
+  domain: 'ocl789.app',
+
+  sites: {
+    7: { name: '7단지', full: '시티오씨엘7단지' },
+    8: { name: '8단지', full: '시티오씨엘8단지' },
+    9: { name: '9단지', full: '시티오씨엘9단지' },
+    I: { name: '인프라', full: '인프라 현장' },
+  },
+  order: ['7', '8', '9', 'I'],
+  cats: ['안전용품', '비상대응', '소방', '응급·보건', '기타'],
+  approver: '9단지 보건관리자 이한길 매니저',
+};
