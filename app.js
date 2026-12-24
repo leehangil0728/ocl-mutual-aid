@@ -732,19 +732,19 @@
   }
 
   /* ===== SOS 지원 요청 =====
-     관리자 권한을 받은 사람만 보고 씀(서버 규칙도 같음). 사고 내용은 받지 않음: 인원·물자·모일 위치만 */
+     요청·회신·해제는 관리자 권한을 받은 사람만. 일반 이용자는 우리 현장 요청을 보고 지원 취소만 함(서버 규칙도 같음). 사고 내용은 받지 않음: 인원·물자·모일 위치만 */
   const chief = () => admin || mgr;
-  const sosList = () => chief() ? list(sos).sort((a, b) => b.at - a.at) : [];
-  const sosTodo = () => sosList().filter(s => !s.end && s.site !== mySite() && !(s.help || {})[mySite()]);
+  const sosList = () => list(sos).sort((a, b) => b.at - a.at);
+  const sosTodo = () => !chief() ? [] : sosList().filter(s => !s.end && s.site !== mySite() && !(s.help || {})[mySite()]);
   const goodsOf = s => Object.entries(s.goods || {}).map(([k, g]) => ({ k, ...g }));
   const needText = s => [s.people > 0 && `인원 ${s.people}명`, ...goodsOf(s).map(g => `${g.name} ${g.qty}${g.unit}`)].filter(Boolean).join(', ');
   const helpText = (s, h) => [h.people > 0 && `인원 ${h.people}명`, ...goodsOf(s).filter(g => (h.goods || {})[g.k]).map(g => `${g.name} ${h.goods[g.k]}${g.unit}`)].filter(Boolean).join(', ') || '지원 어려움';
   const noChief = () => CFG.order.filter(k => k !== mySite() && !Object.keys(mgrs[k] || {}).length);   // 알림을 받을 관리자가 없는 현장
   function watchSos() {
     if (offSos) offSos(); offSos = null; sos = null; if (!admin) mgrs = {};
-    if (!chief()) return;
     const lost = e => console.error(e);
-    const a = DB.on('sos', v => { const old = sos; sos = v || {}; if (old) sosAlert(old); render(); }, lost, 100);
+    const a = DB.on('sos', v => { const old = sos; sos = v || {}; if (old) sosAlert(old); render(); }, lost, chief() ? 100 : { by: 'site', eq: mySite() });
+    if (!chief()) { offSos = a; return; }
     const b = DB.on('managers', v => {
       mgrs = v || {}; render();
       /* 총괄 관리자도 자기 현장 관리자로 적어 둠: 다른 현장이 '관리자 없음'으로 보지 않게 */
@@ -758,7 +758,8 @@
       if (s.site !== mySite()) {
         if (!o && !s.end) alertMe(`[SOS] ${n} 지원 요청`, needText(s), 'sos-' + s.id, 'sos', true);
         if (o && !o.end && s.end) alertMe(s.end.kind === 'end' ? `${n} 상황 해제` : `${n} 지원 요청 취소`, '지원을 멈추고 복귀해 주세요', 'sos-' + s.id, 'sos', true);
-      } else for (const [k, h] of Object.entries(s.help || {})) {
+      } else if (o && !o.end && s.end) { if (s.end.by !== authUser.uid) alertMe(`우리 현장 ${s.end.kind === 'end' ? '상황 해제' : '지원 취소'}`, `${person(s.site, s.end.title, s.end.name)} 처리`, 'sos-' + s.id, 'sos'); }
+      else if (chief()) for (const [k, h] of Object.entries(s.help || {})) {
         const p = o && (o.help || {})[k]; if (o && (!p || p.at !== h.at)) alertMe(`${site(k).name} 지원 회신`, helpText(s, h), 'sos-' + s.id + k, 'sos');
       }
     }
@@ -770,17 +771,19 @@
       <table class="need"><thead><tr><th>필요한 지원</th><th>요청</th><th>회신 합계</th></tr></thead><tbody>${need.map(([n, q, u, g]) => html`<tr><td>${n}</td><td>${q}${u}</td><td class="${g >= q ? 'full' : 'short'}">${g}${u}</td></tr>`)}</tbody></table>
       <p class="ld">${s.place && html`<b>모일 위치: ${s.place}</b><br>`}요청 ${when(s.at)} ${person(s.site, s.byTitle, s.byName)} ${tel(s.byPhone)}
         ${s.end && html`<br>${s.end.kind === 'end' ? '상황 해제' : '지원 취소'} ${when(s.end.at)} ${person(s.site, s.end.title, s.end.name)}`}</p>
-      <ul class="help">${CFG.order.filter(k => k !== s.site).map(k => { const h = (s.help || {})[k]; return html`<li>${chip(k)} <div>${h ? html`<b>${helpText(s, h)}</b>${h.memo && html`<br>${h.memo}`}<small>${when(h.at)} ${h.title || ''} ${h.name} ${tel(h.phone)}</small>` : html`<span class="hint">${s.end ? '회신 없음' : k !== mySite() && !Object.keys(mgrs[k] || {}).length ? '지정된 관리자 없음. 전화로 연락해 주세요' : '회신 대기'}</span>`}</div></li>`; })}</ul>
-      ${!s.end && html`<div class="ac">${own ? html`<button class="btn main sm" data-act="sosEnd" data-id="${s.id}">상황 해제</button><button class="btn danger sm" data-act="sosCancel" data-id="${s.id}">지원 취소</button>` : html`<button class="btn ${!mine && 'main'} sm" data-act="sosHelp" data-id="${s.id}">${mine ? '지원 내용 수정' : '지원 내용 작성'}</button>`}</div>`}</li>`;
+      <ul class="help">${CFG.order.filter(k => k !== s.site).map(k => { const h = (s.help || {})[k]; return html`<li>${chip(k)} <div>${h ? html`<b>${helpText(s, h)}</b>${h.memo && html`<br>${h.memo}`}<small>${when(h.at)} ${h.title || ''} ${h.name} ${tel(h.phone)}</small>` : html`<span class="hint">${s.end ? '회신 없음' : chief() && k !== mySite() && !Object.keys(mgrs[k] || {}).length ? '지정된 관리자 없음. 전화로 연락해 주세요' : '회신 대기'}</span>`}</div></li>`; })}</ul>
+      ${!s.end && html`<div class="ac">${own ? html`${chief() && html`<button class="btn main sm" data-act="sosEnd" data-id="${s.id}">상황 해제</button>`}<button class="btn danger sm" data-act="sosCancel" data-id="${s.id}">지원 취소</button>` : html`<button class="btn ${!mine && 'main'} sm" data-act="sosHelp" data-id="${s.id}">${mine ? '지원 내용 수정' : '지원 내용 작성'}</button>`}</div>`}</li>`;
   }
   function viewSos() {
-    if (!chief()) return put($('#main'), html`<div class="mhead"><h2>SOS 지원 요청</h2></div><div class="card"><p><b>현장 관리자가 사용하는 메뉴입니다.</b></p><p>인원이나 물자 지원이 필요하면 ${site(mySite()).name} 현장 관리자에게 바로 알려 주세요. 관리자가 다른 현장에 지원을 요청합니다.</p></div>`);
+    const boss = chief();
+    const note = html`<div class="card"><p><b>지원 요청은 현장 관리자가 보냅니다.</b></p><p>인원이나 물자 지원이 필요하면 ${site(mySite()).name} 현장 관리자에게 바로 알려 주세요. 우리 현장이 보낸 요청은 여기에서 보고 취소할 수 있습니다.</p></div>`;
     const a = sosList(), on = a.filter(s => !s.end), old = a.filter(s => s.end), wasOpen = !!$('#sosOld[open]'), to = on.filter(s => s.site !== mySite()), my = on.filter(s => s.site === mySite());
-    put($('#main'), html`<div class="mhead"><h2>SOS 지원 요청</h2><button class="btn sosb" data-act="sosNew">지원 요청하기</button></div>
-      <p class="hint">다른 현장 관리자에게 바로 알림이 갑니다. 현장 관리자만 볼 수 있습니다. 119 신고가 필요하면 먼저 신고하세요.</p>
+    put($('#main'), html`<div class="mhead"><h2>SOS 지원 요청</h2>${boss && html`<button class="btn sosb" data-act="sosNew">지원 요청하기</button>`}</div>
+      ${boss ? html`<p class="hint">다른 현장 관리자에게 바로 알림이 갑니다. 현장 관리자와 우리 현장 이용자만 볼 수 있습니다. 119 신고가 필요하면 먼저 신고하세요.</p>` : note}
       ${sos === null ? html`<p class="empty" role="status">불러오는 중입니다…</p>` : html`
       ${my.length > 0 && html`<section><h3>우리 현장 요청</h3><ul class="loans">${my.map(sosCard)}</ul></section>`}
-      <section><h3>다른 현장의 요청</h3>${to.length ? html`<ul class="loans">${to.map(sosCard)}</ul>` : html`<p class="empty">진행 중인 지원 요청이 없습니다.</p>`}</section>
+      ${boss && html`<section><h3>다른 현장의 요청</h3>${to.length ? html`<ul class="loans">${to.map(sosCard)}</ul>` : html`<p class="empty">진행 중인 지원 요청이 없습니다.</p>`}</section>`}
+      ${!boss && !my.length && html`<p class="empty">우리 현장에서 진행 중인 지원 요청이 없습니다.</p>`}
       ${old.length > 0 && html`<details id="sosOld" ${wasOpen && new Raw('open')}><summary>지난 요청 ${old.length}건</summary><ul class="loans">${old.map(sosCard)}</ul></details>`}`}`);
   }
   const sosSent = (kind, id) => DB.ping(kind, id).catch(e => { console.error(e); toast('저장했지만 휴대폰 알림을 보내지 못했습니다. 전화로도 알려 주세요.', true); });
@@ -875,7 +878,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 11;   // sw.js 의 CACHE 번호와 같게
+  const VER = 12;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [
