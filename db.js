@@ -39,24 +39,28 @@
     pushOn: () => !!token,
     pushStart(reg) {
       if (starting) return starting;   // 앱 시작과 버튼이 겹쳐도 한 번만
+      let step = '';
       const run = async () => {
         msg = msg || firebase.messaging();
         const get = () => msg.getToken({ vapidKey: CFG.vapidKey, serviceWorkerRegistration: reg });
-        let t;
+        let t; step = '알림 키 받기';
         try { t = await get(); }
         catch (e) {   // 이 기기에 남은 옛 등록을 지우고 한 번 더
           console.warn('push retry', e);
+          step = '옛 등록 지우고 다시';
           const s = await reg.pushManager.getSubscription(); if (s) await s.unsubscribe();
           t = await get();
         }
+        step = '서버에 저장';
         await rtdb.ref('tokens/' + auth.currentUser.uid + '/' + t).set(DB.now());
         token = t;   // 서버에 등록까지 끝나야 '켜짐'
       };
       let timer;
-      const late = new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error('30초 동안 응답 없음'), { code: 'timeout' })), 30000); });
-      starting = Promise.race([run(), late]).finally(() => { clearTimeout(timer); starting = null; });
+      const late = new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error('60초 동안 응답 없음 (' + step + ')'), { code: 'timeout' })), 60000); });
+      starting = Promise.race([run().catch(e => { throw Object.assign(new Error('(' + step + ') ' + (e.message || e)), { code: e.code || e.name }); }), late]).finally(() => { clearTimeout(timer); starting = null; });
       return starting;
     },
+    pushLog: v => rtdb.ref('pushLog/' + auth.currentUser.uid).set(v),
     async pushOff() {
       if (!token) return;
       await rtdb.ref('tokens/' + auth.currentUser.uid + '/' + token).remove();

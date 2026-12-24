@@ -209,9 +209,8 @@
       if (old) editList().filter(e => !e.ok && !(old[e.uid] || {})[e.id]).forEach(e => alertMe('정보 수정', `${(users[e.uid] || {}).name || '이용자'} · ${editText(e)}`, e.id, 'admin'));
       render();
     }, lost));
-    if (Notification_ok() && DB.pushReady() && reg) pushAuto();
     const h = location.hash.slice(1); if (TABS().some(t => t[0] === h)) tab = h;
-    shell();
+    shell(); pushAuto();
   }
 
   /* ===== 알림 ===== */
@@ -247,28 +246,38 @@
     if (document.hidden && Notification_ok() && reg) reg.showNotification(title, { body, tag, icon: 'icon-192.png', badge: 'badge.png', requireInteraction: !!urgent, data: { tab: to } });
   }
   function notifyBox() {
-    if (Notification_ok() && (DB.pushOn() || !DB.pushReady())) return '';
+    if (pushBusy === 'auto' || Notification_ok() && (DB.pushOn() || !DB.pushReady())) return '';
+    if (pushBusy) return html`<div class="note" role="status"><b>알림을 등록하는 중입니다</b><p>최대 1분 걸립니다. 다른 메뉴로 옮겨도 계속 진행됩니다.</p></div>`;
     if (IOS && !installed()) return html`<div class="note"><b>아이폰에서 알림을 받으려면</b><p>Safari 아래쪽 공유 버튼을 누르고 ‘홈 화면에 추가’를 고른 뒤, 홈 화면에 생긴 앱으로 여세요.</p></div>`;
     if (!('Notification' in window)) return html`<div class="note"><p>이 브라우저는 알림을 지원하지 않습니다. 안드로이드는 Chrome, 아이폰은 홈 화면에 추가한 앱으로 여세요.</p></div>`;
     if (Notification.permission === 'denied') return html`<div class="note"><b>알림이 막혀 있습니다</b><p>휴대폰이나 브라우저 설정에서 이 사이트의 알림을 허용해 주세요.</p></div>`;
     return html`<div class="note"><b>대여 요청 알림을 켜세요</b><p>켜야 다른 현장의 긴급 요청을 바로 받습니다.</p>${pushErr && html`<p class="err">${pushErr}</p>`}<button type="button" class="btn main sm" data-act="notify">알림 켜기</button></div>`;
   }
-  let pushErr = '';   // 알림이 안 켜진 이유. 켜질 때까지 화면에 남김
-  const pushFail = e => { console.error('push', e); pushErr = `등록 실패: ${e.code || e.name || ''} ${String(e.message || e).slice(0, 160)}`; };
-  const pushAuto = () => DB.pushStart(reg).then(() => { pushErr = ''; }).catch(pushFail).then(render);
-  async function askNotify() {
-    pushErr = '';
+  /* 등록 상태는 화면이 아니라 여기에 둠. 메뉴를 옮겨 다시 그려도 '등록 중'이 유지됨 */
+  let pushErr = '', pushBusy = '';   // pushBusy: ''=안 하는 중, auto=앱이 스스로, ask=버튼으로
+  const pushDraw = () => { if (me && me.status === 'approved') render(); else if (me) viewWait(); };
+  async function pushGo(how) {
+    if (pushBusy) return;
+    let step = '알림 허용', err = '';
+    pushBusy = how; if (how === 'ask') pushErr = '';
     try {
-      const p = await Notification.requestPermission();
-      if (p !== 'granted') pushErr = p === 'denied' ? '휴대폰이나 브라우저 설정에서 알림이 막혀 있습니다.' : '허용을 묻는 창에서 ‘허용’을 누르지 않았습니다.';
+      const ask = Notification.requestPermission(); pushDraw();
+      const p = await ask;
+      if (p !== 'granted') err = p === 'denied' ? '휴대폰이나 브라우저 설정에서 알림이 막혀 있습니다.' : '허용을 묻는 창에서 ‘허용’을 누르지 않았습니다.';
       else if (DB.pushReady()) {
+        step = '앱 준비';
         reg = reg || await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('앱 준비가 끝나지 않음')), 15000))]);
-        await DB.pushStart(reg); toast('알림을 켰습니다.');
-      } else toast('앱을 열어 둘 때만 알림이 울립니다.');
-    } catch (e) { pushFail(e); }
-    if (pushErr) toast('알림을 켜지 못했습니다. ' + pushErr, true);
-    if (me && me.status === 'approved') render(); else if (me) viewWait();
+        step = '기기 등록'; await DB.pushStart(reg);
+        if (how === 'ask') toast('알림을 켰습니다.');
+      } else if (how === 'ask') toast('앱을 열어 둘 때만 알림이 울립니다.');
+    } catch (e) { console.error('push', e); err = `등록 실패: ${step} · ${e.code || e.name || ''} ${String(e.message || e).slice(0, 160)}`; }
+    pushErr = err; pushBusy = '';
+    if (err && how === 'ask') toast('알림을 켜지 못했습니다. ' + err, true);
+    pushDraw();
+    /* 안 되는 휴대폰의 원인을 관리자가 볼 수 있게 마지막 결과 한 건만 남김 */
+    DB.pushLog({ at: DB.now(), ver: VER, res: err || 'ok', app: installed(), ua: navigator.userAgent.slice(0, 200) }).catch(e => console.warn('pushLog', e));
   }
+  const pushAuto = () => { if (me && me.status === 'approved' && Notification_ok() && DB.pushReady() && !DB.pushOn()) pushGo('auto'); };
 
   /* ===== 큰 틀 ===== */
   const TABS = () => [['items', '자재'], ['map', '위치도'], ['loans', '대여'], ['ledger', '대장'], ...(admin || mgr ? [['admin', '승인']] : []), ['me', '내 정보']];
@@ -750,7 +759,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 7;   // sw.js 의 CACHE 번호와 같게
+  const VER = 8;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [
@@ -770,8 +779,8 @@
         <section class="pbox"><h3>우리 현장 현황</h3>
           <div class="stats">${stat.map(([t, n, u, to]) => html`<button data-act="${to === 'mine' ? 'mine' : 'toLoans'}" class="${t === '기한 경과' && n > 0 && 'warn'}"><span>${t}</span><b>${n}<small>${u}</small></b></button>`)}</div></section>
         <section class="pbox"><h3>휴대폰 앱·알림 <small class="sub" style="display:inline">등록 기기 ${devs}대 · 버전 ${VER}</small></h3>
-          <div class="line"><span>알림 <small>${push ? '대여 요청이 오면 울립니다' : half ? '앱을 열어 둘 때만 울립니다' : denied ? '이 기기 설정에서 막혀 있습니다' : '꺼져 있으면 긴급 요청을 놓칩니다'}</small></span>${push ? html`<b class="on">켜짐</b>` : half ? html`<button class="btn sm" data-act="reload">새로고침</button>` : html`<button class="btn sm ${!denied && 'main'}" data-act="${denied || (IOS && !installed()) || !('Notification' in window) ? 'howNotify' : 'notify'}">${denied || (IOS && !installed()) ? '켜는 방법' : '알림 켜기'}</button>`}</div>
-          ${pushErr && !push && html`<p class="err" role="alert">${pushErr}</p>`}
+          <div class="line"><span>알림 <small>${pushBusy ? '다른 메뉴로 옮겨도 계속 진행됩니다' : push ? '대여 요청이 오면 울립니다' : half ? '앱을 열어 둘 때만 울립니다' : denied ? '이 기기 설정에서 막혀 있습니다' : '꺼져 있으면 긴급 요청을 놓칩니다'}</small></span>${pushBusy ? html`<b role="status">등록 중…</b>` : push ? html`<b class="on">켜짐</b>` : half ? html`<button class="btn sm" data-act="reload">새로고침</button>` : html`<button class="btn sm ${!denied && 'main'}" data-act="${denied || (IOS && !installed()) || !('Notification' in window) ? 'howNotify' : 'notify'}">${denied || (IOS && !installed()) ? '켜는 방법' : '알림 켜기'}</button>`}</div>
+          ${pushErr && !push && !pushBusy && html`<p class="err" role="alert">${pushErr}</p>`}
           <div class="line"><span>앱 설치 <small>홈 화면에서 바로 엽니다</small></span>${installed() ? html`<b class="on">설치됨</b>` : html`<button class="btn sm" data-act="${installEvt ? 'install' : 'howInstall'}">${installEvt ? '설치' : '설치 방법'}</button>`}</div></section>
       </div>`);
   }
@@ -817,7 +826,7 @@
     edBack: async k => { const [u, i] = k.split('/'), e = edits[u][i]; await DB.update({ [`users/${u}/phone`]: e.phone0 || null, [`users/${u}/title`]: e.title0 || null, [`edits/${k}/ok`]: 'back' }); toast('바꾸기 전으로 되돌렸습니다.'); },
     ok: id => setUser(id, 'approved', '승인했습니다.'), reject: id => setUser(id, 'rejected', '거절했습니다.'), block: id => setUser(id, 'blocked', '이용을 중지했습니다.'),
     erase: async (id, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '정말 삭제'; return; } await DB.update({ ['users/' + id]: null, ['edits/' + id]: null, [`managers/${users[id].site}/${id}`]: null }); toast('이용자 정보를 지웠습니다.'); },
-    notify: askNotify, logout: () => { tab = 'items'; history.replaceState(null, '', location.pathname); return DB.logout(); },
+    notify: () => pushGo('ask'), logout: () => { tab = 'items'; history.replaceState(null, '', location.pathname); return DB.logout(); },
     install: async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; viewMe(); },
   };
   app.addEventListener('click', async e => {
@@ -846,9 +855,12 @@
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (tab === 'me' && $('#main')) viewMe(); });
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.tab && $('#main') && TABS().some(t => t[0] === e.data.tab)) goTab(e.data.tab); });
+    /* 앱을 닫지 않고 오래 켜 둔 휴대폰도 새 버전으로 바뀌게. 적는 중이면 건드리지 않음 */
+    let had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !pushBusy && !dlg.open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) location.reload(); had = true; });
     navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => {
       reg = r;
-      if (me && me.status === 'approved' && Notification_ok() && DB.pushReady() && !DB.pushOn()) pushAuto();
+      pushAuto();
     }).catch(e => console.warn('sw', e));
   }
   if (!CFG.firebase.apiKey && !window.LOCAL_TEST) return put(app, html`<main class="gate">${head}<div class="card"><h2>아직 서버가 연결되지 않았습니다</h2><p>설치_안내.md 순서대로 config.js를 채우면 열립니다.</p></div></main>`);
@@ -858,6 +870,6 @@
   let idle;
   document.addEventListener('visibilitychange', () => {
     clearTimeout(idle);
-    if (!document.hidden) DB.online(true); else if (DB.pushOn()) idle = setTimeout(() => DB.online(false), 60000);
+    if (!document.hidden) { DB.online(true); pushAuto(); if (reg) reg.update().catch(() => {}); } else if (DB.pushOn()) idle = setTimeout(() => DB.online(false), 60000);
   });
 })();
