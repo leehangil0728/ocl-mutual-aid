@@ -104,6 +104,14 @@ dialog .map { margin-top: -12px; } .lb { font-weight: 600; font-size: 15px; } #p
 
 summary { padding: 12px 0; font-weight: 600; cursor: pointer; }
 .up { display: inline-grid; place-items: center; position: relative; } .up input { position: absolute; inset: 0; opacity: 0; min-height: 0; margin: 0; }
+label[hidden] { display: none; }
+@media (max-width: 767px) { .item .pl:has(.using), .item .pl:has(.using) + .ac { grid-column: 1 / -1; } }
+.visit { display: grid; grid-template-columns: 100px 1fr auto; gap: 8px; align-items: center; } .visit input, .visit select { margin: 0 !important; } .visit span { font-size: 15px; white-space: nowrap; }
+.mbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .mbar .seg { flex: 1 1 220px; max-width: 360px; } .prev { width: 100%; max-height: 50dvh; object-fit: contain; background: #26323b; border-radius: 6px; }
+.using { margin-top: 4px; font-size: 14px; color: var(--sub); } .using p { padding-left: 8px; border-left: 3px solid var(--s7); margin-bottom: 4px; } .using p.late { border-color: var(--red); } .using b, .hist b { color: var(--ink); } .using .link { padding-left: 0; margin: 0; }
+.hist { display: grid; gap: 12px; } .hist li { padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: 15px; } .hist .st { margin: 0; }
+.lost { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; } .lost span { display: block; font-size: 15px; color: var(--sub); } .spots .lost .btn { width: auto; padding: 4px 12px; border: 1px solid #aeb8c0; white-space: nowrap; }
+.ac.left { justify-content: flex-start; } .lead { padding: 0 8px; border-radius: 4px; background: var(--ink); color: #fff; font-size: 13px; line-height: 22px; }
 /* 내 정보 */
 .mine { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 .pcard, .pbox { padding: 16px; background: #fff; border: 1px solid var(--line); border-radius: 8px; align-content: start; }

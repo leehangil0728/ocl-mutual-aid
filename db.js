@@ -21,8 +21,9 @@
       await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, oldPw));
       return u.updatePassword(newPw);
     },
-    on(path, cb, err, last) {
-      const ref = last ? rtdb.ref(path).limitToLast(last) : rtdb.ref(path);
+    /* pick: 숫자면 최근 몇 건, { by, eq }면 그 값과 같은 것만 */
+    on(path, cb, err, pick) {
+      const all = rtdb.ref(path), ref = !pick ? all : pick.by ? all.orderByChild(pick.by).equalTo(pick.eq) : all.limitToLast(pick);
       const f = ref.on('value', s => cb(s.val()), e => err && err(e));
       return () => ref.off('value', f);
     },

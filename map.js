@@ -13,13 +13,15 @@
     return { x: v[0] - v[2] / 2, y: v[1] - h / 2, w: v[2], h };
   }
 
-  /* opt: focus(처음 볼 현장), pins[{x,y,n,site,label}], onPin(i), onPick(x,y) */
+  /* opt: photo{img,w,h}가 있으면 현장 전경사진(가로 1000 기준 좌표), 없으면 항공 위치도
+     focus(처음 볼 현장), pins[{x,y,n,site,label}], onPin(i), onPick(x,y) */
   window.MapView = function (el, opt) {
-    if (MapView.load) MapView.load();   // 배경 사진은 승인된 사람만 DB에서 받음
+    if (!opt.photo && MapView.load) MapView.load();   // 배경 사진은 승인된 사람만 DB에서 받음
     const id = 'mv' + (++seq), g = window.GEO;
-    let v = box(opt.focus || 'all'), pins = opt.pins || [];
+    const ph = opt.photo, all = ph ? { x: 0, y: 0, w: 1000, h: 1000 * ph.h / ph.w } : FULL;
+    let v = ph ? { ...all } : box(opt.focus || 'all'), pins = opt.pins || [];
     el.classList.add('map');
-    el.innerHTML = `
+    el.innerHTML = (ph ? `<svg role="group" aria-label="현장 전경사진" style="aspect-ratio:${ph.w}/${ph.h}"><image href="${ph.img}" width="${all.w}" height="${all.h}" preserveAspectRatio="none"/><g class="mv-top"></g></svg>` : `
       <svg role="group" aria-label="7·8·9단지와 인프라 부지 위치도">
         <defs><mask id="${id}"><rect x="430" y="40" width="1620" height="1458" fill="#fff"/>
           <path d="${g.I}" fill="#000"/><path d="${g.cut}" fill="#fff"/><path d="${g[7]}${g[8]}${g[9]}" fill="#000"/></mask></defs>
@@ -29,14 +31,14 @@
         <path d="${g.I}" fill="none" stroke="${COLOR.I}" stroke-width="3" vector-effect="non-scaling-stroke"/>
         ${[7, 8, 9].map(k => `<path d="${g[k]}" fill="${COLOR[k]}" fill-opacity=".22" stroke="${COLOR[k]}" stroke-width="3" vector-effect="non-scaling-stroke"/>`).join('')}
         <g class="mv-top"></g>
-      </svg>
+      </svg>`) + `
       <div class="mv-zoom"><button type="button" data-z=".67" aria-label="확대">+</button><button type="button" data-z="1.5" aria-label="축소">−</button></div>`;
     const svg = el.querySelector('svg'), top = el.querySelector('.mv-top');
 
     function clamp() {
-      v.w = Math.min(FULL.w, Math.max(160, v.w)); v.h = v.w * FULL.h / FULL.w;
-      v.x = Math.min(FULL.x + FULL.w - v.w, Math.max(FULL.x, v.x));
-      v.y = Math.min(FULL.y + FULL.h - v.h, Math.max(FULL.y, v.y));
+      v.w = Math.min(all.w, Math.max(160, v.w)); v.h = v.w * all.h / all.w;
+      v.x = Math.min(all.x + all.w - v.w, Math.max(all.x, v.x));
+      v.y = Math.min(all.y + all.h - v.h, Math.max(all.y, v.y));
     }
     function draw() {
       clamp();
@@ -44,7 +46,7 @@
       const k = v.w / (svg.clientWidth || 600);   // 화면에서 글자 크기를 일정하게
       const small = k > 3 ? .68 : 1;               // 휴대폰 전체 보기에서는 핀·이름표를 줄여 서로 덜 가리게
       const at = (x, y) => `transform="translate(${x} ${y}) scale(${k * small})"`;
-      top.innerHTML = Object.keys(LABEL).map(key => {
+      top.innerHTML = (ph ? [] : Object.keys(LABEL)).map(key => {
         const s = key[0];
         const t = CFG.sites[s].name, w = t.length * 14 + 16;
         return `<g ${at(...LABEL[key])} pointer-events="none"><rect x="${-w / 2}" y="-13" width="${w}" height="26" rx="4" fill="#fff" stroke="${COLOR[s]}" stroke-width="2"/><text y="5" text-anchor="middle" font-size="14" font-weight="700" fill="${COLOR[s]}">${t}</text></g>`;
@@ -57,7 +59,7 @@
       return [v.x + (e.clientX - r.left) / r.width * v.w, v.y + (e.clientY - r.top) / r.height * v.h];
     };
     function zoom(f, cx, cy) {
-      const w = Math.min(FULL.w, Math.max(160, v.w * f)); f = w / v.w;
+      const w = Math.min(all.w, Math.max(160, v.w * f)); f = w / v.w;
       v = { x: cx - (cx - v.x) * f, y: cy - (cy - v.y) * f, w, h: v.h * f };
       draw();
     }
