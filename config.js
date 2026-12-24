@@ -13,7 +13,7 @@ window.CFG = {
   /* Firebase 콘솔 → 클라우드 메시징 → 웹 푸시 인증서(키 쌍) */
   vapidKey: 'BHHkuijlMTJDeExhJjrSnwc8Iba_x-1_aitPPLC1z9ekkFOS3vJxCkE3ukO3zcadYeZGslhKjCHFW9szslhjpaA',
   /* Apps Script 알림 서버 주소(https://script.google.com/macros/s/.../exec) */
-  pushUrl: '',
+  pushUrl: 'https://script.google.com/macros/s/AKfycbz2cTGmfMKCnd_pYu3S_OB5lDTEHCv6886BeYrgNwskIbvneormsx1qmYRpwooZ96G3/exec',
 
   /* 로그인용 내부 주소. database.rules.json 과 같아야 하므로 바꾸지 마세요. */
   domain: 'ocl789.app',
