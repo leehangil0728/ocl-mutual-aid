@@ -245,12 +245,16 @@
     if (navigator.vibrate) try { navigator.vibrate(urgent ? [300, 120, 300, 120, 300] : 200); } catch (_) { /* 지원 안 함 */ }
     if (document.hidden && Notification_ok() && reg) reg.showNotification(title, { body, tag, icon: 'icon-192.png', badge: 'badge.png', requireInteraction: !!urgent, data: { tab: to } });
   }
+  /* 삼성 인터넷으로 설치한 앱은 알림 허용 요청에 응답이 없는 경우가 있어(2026-12-24 갤럭시에서 확인) Chrome으로 넘김 */
+  const SAM = /SamsungBrowser/.test(navigator.userAgent);
+  const toChrome = () => html`<a class="btn main sm" href="intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end">Chrome으로 열기</a>`;
   function notifyBox() {
     if (pushBusy === 'auto' || Notification_ok() && (DB.pushOn() || !DB.pushReady())) return '';
     if (pushBusy) return html`<div class="note" role="status"><b>알림을 등록하는 중입니다</b><p>최대 1분 걸립니다. 다른 메뉴로 옮겨도 계속 진행됩니다.</p></div>`;
     if (IOS && !installed()) return html`<div class="note"><b>아이폰에서 알림을 받으려면</b><p>Safari 아래쪽 공유 버튼을 누르고 ‘홈 화면에 추가’를 고른 뒤, 홈 화면에 생긴 앱으로 여세요.</p></div>`;
     if (!('Notification' in window)) return html`<div class="note"><p>이 브라우저는 알림을 지원하지 않습니다. 안드로이드는 Chrome, 아이폰은 홈 화면에 추가한 앱으로 여세요.</p></div>`;
     if (Notification.permission === 'denied') return html`<div class="note"><b>알림이 막혀 있습니다</b><p>휴대폰이나 브라우저 설정에서 이 사이트의 알림을 허용해 주세요.</p></div>`;
+    if (SAM) return html`<div class="note"><b>알림은 Chrome에서 켜 주세요</b><p>삼성 인터넷에서는 알림 허용이 안 될 수 있습니다. Chrome으로 열어 로그인한 뒤 알림을 켜세요.</p>${toChrome()} <button type="button" class="btn sm" data-act="notify">여기서 켜기</button></div>`;
     return html`<div class="note"><b>대여 요청 알림을 켜세요</b><p>켜야 다른 현장의 긴급 요청을 바로 받습니다.</p>${pushErr && html`<p class="err">${pushErr}</p>`}<button type="button" class="btn main sm" data-act="notify">알림 켜기</button></div>`;
   }
   /* 등록 상태는 화면이 아니라 여기에 둠. 메뉴를 옮겨 다시 그려도 '등록 중'이 유지됨 */
@@ -266,7 +270,8 @@
     try {
       const ask = Notification_ok() ? 'granted' : Notification.requestPermission(); pushDraw();
       if (how === 'ask') pushNote('버튼 누름 · 허용 ' + permNow());
-      const p = await Promise.race([ask, new Promise((_, no) => setTimeout(() => no(new Error('허용 창이 60초 동안 응답하지 않음')), 60000))]);
+      Promise.resolve(ask).then(() => setTimeout(pushAuto, 500), () => {});   // 늦게 허용해도 이어서 등록
+      const p = await Promise.race([ask, new Promise((_, no) => setTimeout(() => no(new Error('허용 창이 20초 동안 응답하지 않음')), 20000))]);
       if (p !== 'granted') err = p === 'denied' ? '휴대폰이나 브라우저 설정에서 알림이 막혀 있습니다.' : '허용을 묻는 창에서 ‘허용’을 누르지 않았습니다.';
       else if (DB.pushReady()) {
         step = '앱 준비';
@@ -762,7 +767,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 9;   // sw.js 의 CACHE 번호와 같게
+  const VER = 10;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [
@@ -784,6 +789,7 @@
         <section class="pbox"><h3>휴대폰 앱·알림 <small class="sub" style="display:inline">등록 기기 ${devs}대 · 버전 ${VER}</small></h3>
           <div class="line"><span>알림 <small>${pushBusy ? '다른 메뉴로 옮겨도 계속 진행됩니다' : push ? '대여 요청이 오면 울립니다' : half ? '앱을 열어 둘 때만 울립니다' : denied ? '이 기기 설정에서 막혀 있습니다' : '꺼져 있으면 긴급 요청을 놓칩니다'}</small></span>${pushBusy ? html`<b role="status">등록 중…</b>` : push ? html`<b class="on">켜짐</b>` : half ? html`<button class="btn sm" data-act="reload">새로고침</button>` : html`<button class="btn sm ${!denied && 'main'}" data-act="${denied || (IOS && !installed()) || !('Notification' in window) ? 'howNotify' : 'notify'}">${denied || (IOS && !installed()) ? '켜는 방법' : '알림 켜기'}</button>`}</div>
           ${pushErr && !push && !pushBusy && html`<p class="err" role="alert">${pushErr}</p>`}
+          ${SAM && !push && !pushBusy && html`<div class="line"><span>삼성 인터넷 사용 중 <small>알림이 안 켜지면 Chrome으로 여세요</small></span>${toChrome()}</div>`}
           <div class="line"><span>앱 설치 <small>홈 화면에서 바로 엽니다</small></span>${installed() ? html`<b class="on">설치됨</b>` : html`<button class="btn sm" data-act="${installEvt ? 'install' : 'howInstall'}">${installEvt ? '설치' : '설치 방법'}</button>`}</div></section>
       </div>`);
   }
