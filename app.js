@@ -190,7 +190,7 @@
       if (old) editList().filter(e => !e.ok && !(old[e.uid] || {})[e.id]).forEach(e => alertMe('정보 수정', `${(users[e.uid] || {}).name || '이용자'} · ${editText(e)}`, e.id, 'admin'));
       render();
     }, lost));
-    if (Notification_ok() && DB.pushReady() && reg) DB.pushStart(reg).catch(e => console.warn('push', e));
+    if (Notification_ok() && DB.pushReady() && reg) DB.pushStart(reg).then(render).catch(e => console.warn('push', e));
     const h = location.hash.slice(1); if (TABS().some(t => t[0] === h)) tab = h;
     shell();
   }
@@ -238,7 +238,7 @@
     if (await Notification.requestPermission() !== 'granted') toast('알림이 허용되지 않았습니다.', true);
     else {
       try { if (DB.pushReady() && reg) await DB.pushStart(reg); toast('알림을 켰습니다.'); }
-      catch (e) { console.error(e); toast('이 기기에서 알림 등록에 실패했습니다. 앱을 열어 두면 화면 알림은 옵니다.', true); }
+      catch (e) { console.error(e); toast(`이 기기에서 알림 등록에 실패했습니다. (${e.code || e.name || '알 수 없음'})`, true); }
     }
     if (me && me.status === 'approved') render(); else if (me) viewWait();
   }
@@ -659,7 +659,7 @@
       ['빌려준 것', ls.filter(l => l.from === s && isOut(l)).length, '건', 'loans'],
       ['빌린 것', ls.filter(l => l.to === s && isOut(l)).length, '건', 'loans'],
       ['반납일 지남', ls.filter(l => late(l) && (l.from === s || l.to === s)).length, '건', 'loans']];
-    const push = Notification_ok() && (DB.pushOn() || !DB.pushReady()), denied = 'Notification' in window && Notification.permission === 'denied';
+    const push = Notification_ok() && DB.pushOn(), half = Notification_ok() && !DB.pushReady(), denied = 'Notification' in window && Notification.permission === 'denied';
     put($('#main'), html`<div class="mhead"><h2>내 정보</h2><button class="btn sm" data-act="logout">로그아웃</button></div>
       <div class="mine">
         <section class="pcard s${s}">
@@ -671,7 +671,7 @@
         <section class="pbox"><h3>우리 현장 현황</h3>
           <div class="stats">${stat.map(([t, n, u, to]) => html`<button data-act="${to === 'mine' ? 'mine' : 'toLoans'}" class="${t === '반납일 지남' && n > 0 && 'warn'}"><span>${t}</span><b>${n}<small>${u}</small></b></button>`)}</div></section>
         <section class="pbox"><h3>휴대폰 앱·알림</h3>
-          <div class="line"><span>알림 <small>${push ? '대여 요청이 오면 울립니다' : denied ? '이 기기 설정에서 막혀 있습니다' : '꺼져 있으면 긴급 요청을 놓칩니다'}</small></span>${push ? html`<b class="on">켜짐</b>` : html`<button class="btn sm ${!denied && 'main'}" data-act="${denied || (IOS && !installed()) || !('Notification' in window) ? 'howNotify' : 'notify'}">${denied || (IOS && !installed()) ? '켜는 방법' : '알림 켜기'}</button>`}</div>
+          <div class="line"><span>알림 <small>${push ? '대여 요청이 오면 울립니다' : half ? '앱을 열어 둘 때만 울립니다' : denied ? '이 기기 설정에서 막혀 있습니다' : '꺼져 있으면 긴급 요청을 놓칩니다'}</small></span>${push ? html`<b class="on">켜짐</b>` : half ? html`<button class="btn sm" data-act="reload">새로고침</button>` : html`<button class="btn sm ${!denied && 'main'}" data-act="${denied || (IOS && !installed()) || !('Notification' in window) ? 'howNotify' : 'notify'}">${denied || (IOS && !installed()) ? '켜는 방법' : '알림 켜기'}</button>`}</div>
           <div class="line"><span>앱 설치 <small>홈 화면에서 바로 엽니다</small></span>${installed() ? html`<b class="on">설치됨</b>` : html`<button class="btn sm" data-act="${installEvt ? 'install' : 'howInstall'}">${installEvt ? '설치' : '설치 방법'}</button>`}</div></section>
       </div>`);
   }
@@ -703,7 +703,7 @@
 
   /* ===== 누름 처리 ===== */
   const ACT = {
-    myEdit, myPw, howInstall, howNotify: () => how('알림 켜는 방법', notifyBox()), toLoans: () => { F.loan = 'open'; goTab('loans'); }, mine: () => { F.site = mySite(); goTab('items'); },
+    reload: () => location.reload(), myEdit, myPw, howInstall, howNotify: () => how('알림 켜는 방법', notifyBox()), toLoans: () => { F.loan = 'open'; goTab('loans'); }, mine: () => { F.site = mySite(); goTab('items'); },
     add: () => itemForm(), edit: itemForm, move: moveForm, place: () => { placing = !placing; spotKey = null; if (placing) F.map = mySite(); viewMap(); }, spots: spotList, csv, print: () => window.print(), borrow, borrowNew: () => borrow(), lend, deny: id => deny(id), done,
     where: id => { spotKey = items[id].site + '|' + items[id].place; F.map = items[id].site; goTab('map'); },
     ret: async id => { await setLoan(id, { status: 'ret', retAt: DB.now(), retName: me.name }); toast('반납했다고 알렸습니다. 상대 현장이 회수를 확인하면 끝납니다.'); },

@@ -38,8 +38,9 @@
     pushOn: () => !!token,
     async pushStart(reg) {
       msg = msg || firebase.messaging();
-      token = await msg.getToken({ vapidKey: CFG.vapidKey, serviceWorkerRegistration: reg });
-      await rtdb.ref('tokens/' + auth.currentUser.uid + '/' + token).set(DB.now());
+      const t = await msg.getToken({ vapidKey: CFG.vapidKey, serviceWorkerRegistration: reg });
+      await rtdb.ref('tokens/' + auth.currentUser.uid + '/' + t).set(DB.now());
+      token = t;   // 서버에 등록까지 끝나야 '켜짐'
     },
     async pushOff() {
       if (!token) return;
