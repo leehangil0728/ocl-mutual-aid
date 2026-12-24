@@ -177,6 +177,7 @@
       if (had) pending().filter(p => !old[p.id] || old[p.id].status !== 'pending').forEach(p => alertMe('가입 신청', `${site(p.site).name} ${p.name}`, 'join-' + p.id, 'admin'));
       render();
     }, lost));
+    offs.push(DB.on('tokens/' + authUser.uid, v => { devs = Object.keys(v || {}).length; if (tab === 'me') render(); }, () => {}));
     MapView.load = () => {
       MapView.load = null;
       offs.push(DB.on('map', v => {
@@ -653,6 +654,8 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
+  const VER = 5;   // sw.js 의 CACHE 번호와 같게
+  let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [
       ['등록한 자재', list(items).filter(i => i.site === s).length, '종', 'mine'],
@@ -670,7 +673,7 @@
         </section>
         <section class="pbox"><h3>우리 현장 현황</h3>
           <div class="stats">${stat.map(([t, n, u, to]) => html`<button data-act="${to === 'mine' ? 'mine' : 'toLoans'}" class="${t === '반납일 지남' && n > 0 && 'warn'}"><span>${t}</span><b>${n}<small>${u}</small></b></button>`)}</div></section>
-        <section class="pbox"><h3>휴대폰 앱·알림</h3>
+        <section class="pbox"><h3>휴대폰 앱·알림 <small class="sub" style="display:inline">등록 기기 ${devs}대 · 버전 ${VER}</small></h3>
           <div class="line"><span>알림 <small>${push ? '대여 요청이 오면 울립니다' : half ? '앱을 열어 둘 때만 울립니다' : denied ? '이 기기 설정에서 막혀 있습니다' : '꺼져 있으면 긴급 요청을 놓칩니다'}</small></span>${push ? html`<b class="on">켜짐</b>` : half ? html`<button class="btn sm" data-act="reload">새로고침</button>` : html`<button class="btn sm ${!denied && 'main'}" data-act="${denied || (IOS && !installed()) || !('Notification' in window) ? 'howNotify' : 'notify'}">${denied || (IOS && !installed()) ? '켜는 방법' : '알림 켜기'}</button>`}</div>
           <div class="line"><span>앱 설치 <small>홈 화면에서 바로 엽니다</small></span>${installed() ? html`<b class="on">설치됨</b>` : html`<button class="btn sm" data-act="${installEvt ? 'install' : 'howInstall'}">${installEvt ? '설치' : '설치 방법'}</button>`}</div></section>
       </div>`);
