@@ -289,7 +289,7 @@
   const pushAuto = () => { if (me && me.status === 'approved' && Notification_ok() && DB.pushReady() && !DB.pushOn()) pushGo('auto'); };
 
   /* ===== 큰 틀 ===== */
-  const TABS = () => [['items', '자재'], ['map', '위치도'], ['loans', '대여'], ['ledger', '대장'], ['sos', 'SOS'], ...(admin || mgr ? [['admin', '승인']] : []), ['me', '내 정보']];
+  const TABS = () => [['map', '위치도'], ['items', '자재'], ['loans', '대여'], ['ledger', '대장'], ['sos', 'SOS'], ...(admin || mgr ? [['admin', '승인']] : []), ['me', '내 정보']];
   const ICON = {
     items: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', map: 'M12 21s7-6.5 7-12a7 7 0 1 0-14 0c0 5.500 7 12 7 12zM12 11.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
     ledger: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4', sos: 'M12 3l10 18H2zM12 10v5M12 18v.2',
@@ -878,7 +878,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 12;   // sw.js 의 CACHE 번호와 같게
+  const VER = 13;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [
