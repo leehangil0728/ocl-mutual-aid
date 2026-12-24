@@ -210,7 +210,7 @@
       render();
     }, lost));
     const h = location.hash.slice(1); if (TABS().some(t => t[0] === h)) tab = h;
-    shell(); pushAuto();
+    shell(); pushNote(`앱 열림 · 허용 ${permNow()} · 준비 ${DB.pushReady()}`); pushAuto();
   }
 
   /* ===== 알림 ===== */
@@ -256,26 +256,29 @@
   /* 등록 상태는 화면이 아니라 여기에 둠. 메뉴를 옮겨 다시 그려도 '등록 중'이 유지됨 */
   let pushErr = '', pushBusy = '';   // pushBusy: ''=안 하는 중, auto=앱이 스스로, ask=버튼으로
   const pushDraw = () => { if (me && me.status === 'approved') render(); else if (me) viewWait(); };
+  /* 안 되는 휴대폰의 원인을 관리자가 볼 수 있게 마지막 상태 한 건만 남김 */
+  const pushNote = res => DB.pushLog({ at: DB.now(), ver: VER, res, app: installed(), ua: navigator.userAgent.slice(0, 200) }).catch(e => console.warn('pushLog', e));
+  const permNow = () => 'Notification' in window ? Notification.permission : '지원 안 함';
   async function pushGo(how) {
     if (pushBusy) return;
-    let step = '알림 허용', err = '';
+    let step = '알림 허용', err = '', res = 'ok';
     pushBusy = how; if (how === 'ask') pushErr = '';
     try {
-      const ask = Notification.requestPermission(); pushDraw();
-      const p = await ask;
+      const ask = Notification_ok() ? 'granted' : Notification.requestPermission(); pushDraw();
+      if (how === 'ask') pushNote('버튼 누름 · 허용 ' + permNow());
+      const p = await Promise.race([ask, new Promise((_, no) => setTimeout(() => no(new Error('허용 창이 60초 동안 응답하지 않음')), 60000))]);
       if (p !== 'granted') err = p === 'denied' ? '휴대폰이나 브라우저 설정에서 알림이 막혀 있습니다.' : '허용을 묻는 창에서 ‘허용’을 누르지 않았습니다.';
       else if (DB.pushReady()) {
         step = '앱 준비';
         reg = reg || await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('앱 준비가 끝나지 않음')), 15000))]);
         step = '기기 등록'; await DB.pushStart(reg);
         if (how === 'ask') toast('알림을 켰습니다.');
-      } else if (how === 'ask') toast('앱을 열어 둘 때만 알림이 울립니다.');
+      } else { res = '이 브라우저는 꺼진 상태의 알림을 지원하지 않음'; if (how === 'ask') toast('앱을 열어 둘 때만 알림이 울립니다.'); }
     } catch (e) { console.error('push', e); err = `등록 실패: ${step} · ${e.code || e.name || ''} ${String(e.message || e).slice(0, 160)}`; }
     pushErr = err; pushBusy = '';
     if (err && how === 'ask') toast('알림을 켜지 못했습니다. ' + err, true);
     pushDraw();
-    /* 안 되는 휴대폰의 원인을 관리자가 볼 수 있게 마지막 결과 한 건만 남김 */
-    DB.pushLog({ at: DB.now(), ver: VER, res: err || 'ok', app: installed(), ua: navigator.userAgent.slice(0, 200) }).catch(e => console.warn('pushLog', e));
+    pushNote(err || res);
   }
   const pushAuto = () => { if (me && me.status === 'approved' && Notification_ok() && DB.pushReady() && !DB.pushOn()) pushGo('auto'); };
 
@@ -759,7 +762,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 8;   // sw.js 의 CACHE 번호와 같게
+  const VER = 9;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [
