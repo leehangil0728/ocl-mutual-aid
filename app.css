@@ -272,3 +272,6 @@ h4 { margin: 8px 0 0; font-size: 15px; }
   .led { display: table; font-size: 11px; border: 0; border-radius: 0; } .led thead { display: table-header-group; position: static; clip-path: none; } .led tbody { display: table-row-group; } .led tr { display: table-row; break-inside: avoid; }
   .led th, .led td, .led td:empty { display: table-cell; font-size: 11px; font-weight: 400; padding: 4px 6px; border: 1px solid #333; color: #000 !important; text-align: left; } .led .l::before { content: none; } .led th { background: #eee; font-weight: 700; } .led .q, .led .l { text-align: right; }
 }
+.peo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .peo label { font-size: 14px; } .peo input { padding-left: 8px; padding-right: 4px; } @media (max-width: 480px) { .peo { grid-template-columns: repeat(2, minmax(0, 1fr)); } .peo label:last-child { grid-column: 1 / -1; } }
+.rows .no { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 13px; }
+.how .map { margin: 0 0 8px; }
