@@ -12,7 +12,8 @@
   const put = (el, h) => { el.innerHTML = esc(h); };
 
   const site = k => (CFG.sites[k] || { name: '?', full: '?' });
-  const chip = k => html`<span class="chip s${k}">${site(k).name}</span>`;
+  const nameW = k => k === 'I' ? html`용현학익1블럭<wbr>부지조성공사` : site(k).name;   // 좁은 곳에서는 두 줄로
+  const chip = k => html`<span class="chip s${k}">${nameW(k)}</span>`;
   const when = t => t ? new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
   const tel = p => p ? html`<a class="tel" href="tel:${p}">${p}</a>` : '';
   const today = () => new Date().toLocaleDateString('sv-SE');           // 2026-12-24
@@ -93,7 +94,7 @@
   dlg.addEventListener('close', () => { if (!dlg.open) dlg.innerHTML = ''; });
 
   /* ===== 로그인 · 가입 ===== */
-  const head = html`<header class="lhead"><picture><source media="(min-width: 900px)" srcset="logo-w.png"><img src="logo.png" alt="IPARK현대산업개발" width="822" height="88"></picture><div><h1>시티오씨엘 현장 공조</h1><p>7·8·9단지와 인프라 현장의 자재를 함께 봅니다</p></div><span class="slog"><img src="slogan-w.png" alt="IPARK 삶을 바꾸는 비전" width="724" height="72"></span></header>`;
+  const head = html`<header class="lhead"><picture><source media="(min-width: 900px)" srcset="logo-w.png"><img src="logo.png" alt="IPARK현대산업개발" width="822" height="88"></picture><div><h1>시티오씨엘 현장 공조</h1><p>7·8·9단지와 용현학익1블럭부지조성공사의 자재를 함께 봅니다</p></div><span class="slog"><img src="slogan-w.png" alt="IPARK 삶을 바꾸는 비전" width="724" height="72"></span></header>`;
 
   function viewLogin() {
     put(app, html`<main class="gate">${head}
@@ -117,7 +118,7 @@
         <h2>${old ? '가입 신청서 작성' : '가입 신청'}</h2>
         <p class="hint">신청하면 소속 현장의 관리자 또는 ${CFG.approver}가 확인하고 승인합니다. 승인 전에는 자료를 볼 수 없습니다.</p>
         <fieldset><legend>소속 현장</legend><div class="pick">
-          ${CFG.order.map(k => html`<label class="s${k}"><input type="radio" name="site" value="${k}" required><span>${site(k).name}</span></label>`)}
+          ${CFG.order.map(k => html`<label class="s${k}"><input type="radio" name="site" value="${k}" required><span>${nameW(k)}</span></label>`)}
         </div></fieldset>
         <label>이름<input name="name" autocomplete="name" minlength="2" maxlength="20" required></label>
         ${titleField(TITLES[0])}
@@ -314,7 +315,7 @@
       <nav id="nav" aria-label="메뉴"></nav>
       <div id="bars"></div>
       <main id="main" tabindex="-1"></main>
-      <footer class="ft"><img src="slogan.png" alt="IPARK 삶을 바꾸는 비전" width="724" height="72"><span>시티오씨엘 7·8·9단지·인프라 현장 공조</span><a href="privacy.html">개인정보 안내</a></footer>`);
+      <footer class="ft"><img src="slogan.png" alt="IPARK 삶을 바꾸는 비전" width="724" height="72"><span>시티오씨엘 7·8·9단지 · 용현학익1블럭부지조성공사 공조</span><a href="privacy.html">개인정보 안내</a></footer>`);
     draw(true);
   }
   function render() { if ($('#main')) draw(false); }
@@ -361,9 +362,9 @@
   /* ===== 자재 ===== */
   function viewItems() {
     put($('#main'), html`
-      <div class="mhead"><h2>자재 현황</h2><div class="ac"><button class="btn" data-act="bulk">일괄 등록</button><button class="btn main" data-act="add">${admin ? '' : site(mySite()).name + ' '}자재 등록</button></div></div>
+      <div class="mhead"><h2>자재 현황</h2><div class="ac"><button class="btn" data-act="bulk">일괄 등록</button><button class="btn main" data-act="add">${admin || mySite() === 'I' ? '' : site(mySite()).name + ' '}자재 등록</button></div></div>
       <div class="filter">
-        <div class="seg" role="group" aria-label="현장">${['all', ...CFG.order].map(k => html`<button data-site="${k}" aria-pressed="${F.site === k}">${k === 'all' ? '전체' : site(k).name}</button>`)}</div>
+        <div class="seg" role="group" aria-label="현장">${['all', ...CFG.order].map(k => html`<button data-site="${k}" aria-pressed="${F.site === k}">${k === 'all' ? '전체' : nameW(k)}</button>`)}</div>
         <input id="q" type="search" placeholder="자재 이름이나 위치로 찾기" aria-label="자재 찾기" value="${F.q}">
         <select id="cat" aria-label="구분"><option value="">모든 구분</option>${CFG.cats.map(c => html`<option ${F.cat === c && new Raw('selected')}>${c}</option>`)}</select>
       </div>
@@ -499,17 +500,18 @@
   let draft = null;
   const BK = ['name', 'cat', 'qty', 'unit', 'place', 'memo'], BH = ['자재 이름', '구분', '수량', '단위', '보관 위치', '메모'], BMAX = 200;
   const BRE = { name: /이름|품명|자재명|품목|물품|^자재$/, cat: /구분|분류/, qty: /수량|개수/, unit: /단위/, place: /위치|장소/, memo: /메모|비고/ };
-  function cells(t) {
+  function cells(t, sep = '\t', nl = ' ') {
     const rows = [[]]; let c = '', q = false; t = t.replace(/\r\n?/g, '\n');
     const end = () => { rows[rows.length - 1].push(c.trim()); c = ''; };
     for (let i = 0; i < t.length; i++) {
       const x = t[i];
-      if (q) { if (x !== '"') c += x === '\n' ? ' ' : x; else if (t[i + 1] === '"') { c += x; i++; } else q = false; }
+      if (q) { if (x !== '"') c += x === '\n' ? nl : x; else if (t[i + 1] === '"') { c += x; i++; } else q = false; }
       else if (x === '"' && !c) q = true;
-      else if (x === '\t') end(); else if (x === '\n') { end(); rows.push([]); } else c += x;
+      else if (x === sep) end(); else if (x === '\n') { end(); rows.push([]); } else c += x;
     }
     end(); return rows.filter(r => r.some(Boolean));
   }
+  window.sheetCells = cells;   // xlsx.js의 CSV 읽기에서 씀
   function parseBulk(t) {
     const a = cells(t); let ix = Object.fromEntries(BK.map((k, n) => [k, n]));
     if (a.length && a[0].some(x => BRE.name.test(x)) && a[0].some(x => BRE.qty.test(x))) { const h = a.shift(); ix = Object.fromEntries(BK.map(k => [k, h.findIndex(x => BRE[k].test(x))])); }   // 제목 줄이 있으면 열 순서는 상관없음
@@ -605,7 +607,7 @@
     const k = F.map, pk = k === 'all' ? mySite() : k, ph = nowPhoto(); if (k !== 'all') photoOf(k);
     put($('#main'), html`<div class="mhead"><h2>위치도</h2><button class="btn main" data-act="place">${placing ? '취소' : '위치도에 자재 등록'}</button></div>
       ${placing && html`<p class="note" role="status">${placing === true ? `${site(spotSite()).name} 자재가 있는 자리를 누르세요. ${admin ? '이미 있는' : '우리 현장'} 핀을 누르면 그 위치에 물품을 더합니다.` : `‘${placing.split('|')[1]}’의 새 자리를 누르세요.`}</p>`}
-      <div class="seg" role="group" aria-label="볼 현장">${['all', ...CFG.order].map(x => html`<button data-focus="${x}" aria-pressed="${k === x}">${x === 'all' ? '전체' : site(x).name}</button>`)}</div>
+      <div class="seg" role="group" aria-label="볼 현장">${['all', ...CFG.order].map(x => html`<button data-focus="${x}" aria-pressed="${k === x}">${x === 'all' ? '전체' : nameW(x)}</button>`)}</div>
       ${(k !== 'all' && photos[k] || canPhoto(pk)) && html`<div class="mbar">${k !== 'all' && photos[k] && html`<div class="seg" role="group" aria-label="배경">${[['photo', '전경사진'], ['air', '항공 위치도']].map(([x, n]) => html`<button data-act="layer" data-id="${x}" aria-pressed="${layer === x}">${n}</button>`)}</div>`}
         ${canPhoto(pk) && html`<label class="btn sm up">${site(pk).name} 전경사진 ${photos[pk] ? '교체' : '등록'}<input type="file" id="phf" accept="image/*"></label>`}</div>`}
       ${admin && noPhoto && html`<div class="note"><b>항공 위치도 사진이 아직 없습니다</b><p>‘관리자용’ 폴더의 위치도_사진.jpg를 올리면 승인된 이용자에게만 보입니다.</p><label class="btn main sm up">사진 올리기<input type="file" id="mapf" accept="image/jpeg"></label></div>`}
@@ -711,7 +713,7 @@
     const others = CFG.order.filter(k => k !== mySite());
     openDlg(html`<form id="f"><h2>대여 요청</h2>
       ${i ? html`<p>${chip(i.site)} <b>${i.name}</b><br><span class="hint">대여 가능 수량 ${avail(i)}${i.unit} · ${i.place}</span></p>` : html`
-      <fieldset><legend>어느 현장에 요청할까요?</legend><div class="pick">${others.map(k => html`<label class="s${k}"><input type="radio" name="from" value="${k}" required><span>${site(k).name}</span></label>`)}</div></fieldset>
+      <fieldset><legend>어느 현장에 요청할까요?</legend><div class="pick">${others.map(k => html`<label class="s${k}"><input type="radio" name="from" value="${k}" required><span>${nameW(k)}</span></label>`)}</div></fieldset>
       <label>필요한 자재<input name="name" maxlength="60" required></label>`}
       <div class="two"><label>수량<input name="qty" type="number" inputmode="numeric" min="1" max="${i ? avail(i) : 99999}" step="1" required></label>
       ${i ? html`<div class="unit">${i.unit}</div>` : unitField(UNITS[0], 'name="unit" required')}</div>
@@ -849,7 +851,7 @@
     if (!F.led) F.led = mySite();
     if (offLog) offLog(); logs = null;
     put($('#main'), html`<div class="mhead"><h2>자재 반입·반출 대장</h2><div class="ac"><button class="btn" data-act="csv">엑셀 저장</button><button class="btn" data-act="print">인쇄</button></div></div>
-      <div class="seg" role="group" aria-label="현장">${CFG.order.map(k => html`<button data-led="${k}" aria-pressed="${F.led === k}">${site(k).name}</button>`)}</div>
+      <div class="seg" role="group" aria-label="현장">${CFG.order.map(k => html`<button data-led="${k}" aria-pressed="${F.led === k}">${nameW(k)}</button>`)}</div>
       <div class="filter two"><select id="lm" aria-label="기간"></select><input id="lq" type="search" placeholder="품명·사유로 찾기" aria-label="대장에서 찾기" value="${F.ledQ}"></div>
       <div id="ledger"><p class="empty" role="status">불러오는 중입니다…</p></div>`);
     $('#lm').onchange = e => { F.ledM = e.target.value; drawLedger(); };
@@ -895,6 +897,12 @@
   const siteA = k => k === 'A' ? '공통' : site(k).name;
   const chipA = k => k === 'A' ? html`<span class="chip sX">공통</span>` : chip(k);
   const viewPick = () => html`<label class="vpick"><span>보기</span><select data-view aria-label="볼 현장">${['all', ...CFG.order].map(k => html`<option value="${k}" ${F.view === k && new Raw('selected')}>${k === 'all' ? '전체 현장' : site(k).name}</option>`)}</select></label>`;
+  /* 공휴일(관공서의 공휴일 규정). 2027년은 2026-06-29 발표된 월력요항 기준. 해마다 다음 해 월력요항이 나오면 한 줄 추가 */
+  const HOL = Object.fromEntries(Object.entries({
+    2026: '0101신정 0216설날연휴 0217설날 0218설날연휴 0301삼일절 0302대체공휴일 0501노동절 0505어린이날 0524부처님오신날 0525대체공휴일 0603지방선거 0606현충일 0717제헌절 0815광복절 0817대체공휴일 0924추석연휴 0925추석 0926추석연휴 1003개천절 1005대체공휴일 1009한글날 1225성탄절',
+    2027: '0101신정 0206설날연휴 0207설날 0208설날연휴 0209대체공휴일 0301삼일절 0501노동절 0503대체공휴일 0505어린이날 0513부처님오신날 0606현충일 0717제헌절 0719대체공휴일 0815광복절 0816대체공휴일 0914추석연휴 0915추석 0916추석연휴 1003개천절 1004대체공휴일 1009한글날 1011대체공휴일 1225성탄절 1227대체공휴일',
+  }).flatMap(([y, s]) => s.split(' ').map(x => [`${y}-${x.slice(0, 2)}-${x.slice(2, 4)}`, x.slice(4)])));
+  const HOLY = '2027';   // 공휴일을 넣어 둔 마지막 해
   /* 다시 그려도 누르던 자리를 잃지 않게 */
   function keep(fn) {
     const a = document.activeElement, k = a && $('#main').contains(a) ? JSON.stringify(a.dataset) : '{}'; fn();
@@ -958,7 +966,7 @@
     put($('#dCal'), html`<div class="bh"><h3>${+d.slice(5, 7)}월 공통 스케줄</h3>${allBtn('sched', '달력')}</div><div class="cal2"><div>
       ${n0 ? html`<button class="next k${KIND.indexOf(n0.kind)}" data-act="dayGo" data-id="${n0.on}"><small>다음 일정 <span>${n0.kind}</span></small><strong>${D(n0)}</strong><b>${n0.title}${n0.time && ` ${n0.time}`}</b><small>${dName(n0.on)} · ${siteA(n0.site)}</small></button>` : html`<p class="next none">${events === null ? '불러오는 중입니다…' : '예정된 일정이 없습니다.'}</p>`}
       <ul class="ups">${next.slice(1).map(e => html`<li><button data-act="dayGo" data-id="${e.on}"><i class="k${KIND.indexOf(e.kind)}"></i><b>${dName(e.on)}</b><span>${e.title}</span><small>${D(e)}</small></button></li>`)}</ul></div>
-      <table class="mini"><thead><tr>${[...DOW].map(x => html`<th scope="col">${x}</th>`)}</tr></thead><tbody>${weeks(d.slice(0, 7)).map(w => html`<tr>${w.map(x => html`<td>${x && html`<button class="${x === d && 'now'} ${x < d && 'old'}" data-act="dayGo" data-id="${x}" aria-label="${dName(x)} 일정 ${evOn(x).length}건">${+x.slice(8)}<span>${evOn(x).slice(0, 3).map(e => html`<i class="k${KIND.indexOf(e.kind)}"></i>`)}</span></button>`}</td>`)}</tr>`)}</tbody></table></div>`);
+      <table class="mini"><thead><tr>${[...DOW].map(x => html`<th scope="col">${x}</th>`)}</tr></thead><tbody>${weeks(d.slice(0, 7)).map(w => html`<tr>${w.map(x => html`<td>${x && html`<button class="${x === d && 'now'} ${x < d && 'old'} ${HOL[x] && 'hol'}" title="${HOL[x]}" data-act="dayGo" data-id="${x}" aria-label="${dName(x)} ${HOL[x] || ''} 일정 ${evOn(x).length}건">${+x.slice(8)}<span>${evOn(x).slice(0, 3).map(e => html`<i class="k${KIND.indexOf(e.kind)}"></i>`)}</span></button>`}</td>`)}</tr>`)}</tbody></table></div>`);
     /* 대여·회수 */
     const ls = loanList().filter(l => OPEN.includes(l.status) && (inV(l.from) || inV(l.to)));
     put($('#dLoan'), html`<div class="bh"><h3>대여·회수 <span class="cntp">${ls.length}건</span></h3>${allBtn('loans', '대여')}</div>
@@ -1004,9 +1012,9 @@
     if (!F.day) F.day = today(); if (!F.mon) F.mon = F.day.slice(0, 7);
     const m = F.mon, d = F.day, sel = evOn(d);
     put($('#main'), html`<div class="mhead"><h2>공통 스케줄</h2><div class="ac"><button class="btn sm" data-act="mon" data-id="-1" aria-label="이전 달">◀</button><b class="mlabel">${mName(m)}</b><button class="btn sm" data-act="mon" data-id="1" aria-label="다음 달">▶</button><button class="btn sm" data-act="mon" data-id="0">오늘</button><button class="btn main sm" data-act="evAdd">+ 일정</button>${viewPick()}</div></div>
-      <section class="box"><table class="cal"><thead><tr>${[...DOW].map(x => html`<th scope="col">${x}</th>`)}</tr></thead><tbody>${weeks(m).map(w => html`<tr>${w.map(x => { const a = x ? evOn(x) : []; return html`<td>${x && html`<button data-act="day" data-id="${x}" class="${x === today() && 'now'}" aria-pressed="${x === d}" aria-label="${dName(x)} 일정 ${a.length}건"><b>${+x.slice(8)}</b>${a.slice(0, 3).map(e => html`<span class="ev k${KIND.indexOf(e.kind)}"><small>[${siteA(e.site)}]</small> ${e.title}</span>`)}${a.length > 3 && html`<span class="evm">+${a.length - 3}건</span>`}</button>`}</td>`; })}</tr>`)}</tbody></table>
-      <p class="legend">${KIND.map((k, i) => html`<span><i class="k${i}"></i>${k}</span>`)}</p></section>
-      <section class="box" id="dayBox"><div class="bh"><h3>${dName(d)} 일정 <span class="cntp">${sel.length}건</span></h3><button class="btn sm" data-act="evAdd" data-id="${d}">이 날에 추가</button></div>
+      <section class="box"><table class="cal"><thead><tr>${[...DOW].map(x => html`<th scope="col">${x}</th>`)}</tr></thead><tbody>${weeks(m).map(w => html`<tr>${w.map(x => { const a = x ? evOn(x) : []; return html`<td>${x && html`<button data-act="day" data-id="${x}" class="${x === today() && 'now'} ${HOL[x] && 'hol'}" aria-pressed="${x === d}" aria-label="${dName(x)} ${HOL[x] || ''} 일정 ${a.length}건"><b>${+x.slice(8)}</b>${HOL[x] && html`<span class="hn">${HOL[x]}</span>`}${a.slice(0, 3).map(e => html`<span class="ev k${KIND.indexOf(e.kind)}">${e.title} <small>[${siteA(e.site)}]</small></span>`)}${a.length > 3 && html`<span class="evm">+${a.length - 3}건</span>`}</button>`}</td>`; })}</tr>`)}</tbody></table>
+      <p class="legend">${KIND.map((k, i) => html`<span><i class="k${i}"></i>${k}</span>`)}<span class="hn">빨간 글씨는 공휴일</span></p>${m.slice(0, 4) > HOLY && html`<p class="hint">${m.slice(0, 4)}년 공휴일은 정부가 발표한 뒤 넣습니다.</p>`}</section>
+      <section class="box" id="dayBox"><div class="bh"><h3>${dName(d)} ${HOL[d] && html`<span class="hn">${HOL[d]}</span> `}일정 <span class="cntp">${sel.length}건</span></h3><button class="btn sm" data-act="evAdd" data-id="${d}">이 날에 추가</button></div>
       ${events === null ? html`<p class="hint">불러오는 중입니다…</p>` : sel.length ? html`<ul class="rows">${sel.map(e => html`<li><div class="evr"><i class="k${KIND.indexOf(e.kind)}"></i><span><b>${e.title}</b><small>${siteA(e.site)} · ${e.kind}${e.time && ` · ${e.time}`}${e.end && ` · ${dName(e.date)} ~ ${dName(e.end)}`}</small>${e.memo && html`<small>${e.memo}</small>`}<small>${e.byName} 등록</small></span>${canEv(e.site) && html`<button class="btn sm" data-act="evEdit" data-id="${e.id}">수정</button>`}</div></li>`)}</ul>` : html`<p class="hint">이 날은 일정이 없습니다.</p>`}</section>`);
   }
   /* 한 번 더 눌러야 지워지는 삭제 버튼 */
@@ -1044,7 +1052,7 @@
       <dl class="hd">${[['유해위험요인', 'risk'], ['감소대책', 'plan'], ['점검자', 'check'], ['사용 장비', 'equip']].map(([t, k]) => h[k] && html`<dt>${t}</dt><dd>${lines(h[k]).map(x => html`<p>${x}</p>`)}</dd>`)}<dt>등록</dt><dd>${when(h.at)} ${h.byName}</dd></dl>
       ${canEdit(h) && html`<div class="ac left"><button class="btn sm" data-act="hazEdit" data-id="${h.id}">수정·삭제</button></div>`}</details></li>`;
     put($('#main'), html`<div class="mhead"><h2>고위험작업</h2><div class="ac"><button class="btn sm" data-act="hday" data-id="-1" aria-label="이전 날">◀</button><input type="date" class="hdate" data-hdate aria-label="날짜" value="${d}"><button class="btn sm" data-act="hday" data-id="1" aria-label="다음 날">▶</button>${viewPick()}</div></div>
-      <div class="ac left hbtn"><button class="btn main" data-act="hazAdd">+ 작업 추가</button><button class="btn" data-act="hazCopy">이전 작업 불러오기</button><button class="btn" data-act="hazBulk">엑셀 붙여넣기</button><button class="btn" data-act="hazCsv">엑셀 저장</button><button class="btn" data-act="print">현황표 인쇄</button></div>
+      <div class="ac left hbtn"><button class="btn main" data-act="hazAdd">+ 작업 추가</button><button class="btn" data-act="hazCopy">이전 작업 불러오기</button><button class="btn" data-act="hazBulk">엑셀로 등록</button><button class="btn" data-act="hazCsv">엑셀 저장</button><button class="btn" data-act="print">현황표 인쇄</button></div>
       <div class="hlist">${busy ? html`<p class="empty" role="status">불러오는 중입니다…</p>` : !a.length ? html`<p class="empty">${dName(d)}에 등록된 고위험작업이 없습니다. ‘작업 추가’로 등록하거나 ‘이전 작업 불러오기’로 가져오세요.</p>` : CFG.order.filter(k => a.some(h => h.site === k)).map(k => { const g = a.filter(h => h.site === k); return html`<section class="box"><h3>${chip(k)} <small>${g.length}건 · ${g.reduce((s, h) => s + h.people, 0)}명</small></h3><ul class="hz">${g.map(row)}</ul></section>`; })}
       ${a.length > 0 && html`<p class="hint">줄을 누르면 유해위험요인과 감소대책이 펼쳐집니다.</p>`}</div>
       <div class="prt"><h1>고위험작업 현황표</h1><p>${dName(d)} · ${F.view === 'all' ? '전체 현장' : site(F.view).full} · ${a.length}건 ${a.reduce((s, h) => s + h.people, 0)}명</p><table><thead><tr><th>현장</th>${HH.map(h => html`<th>${h}</th>`)}</tr></thead><tbody>${a.map(h => html`<tr><td>${site(h.site).name}</td>${HK.map(k => html`<td>${k === 'risk' || k === 'plan' ? lines(h[k]).map(x => html`<p>${x}</p>`) : h[k]}</td>`)}</tr>`)}</tbody></table></div>`);
@@ -1092,22 +1100,108 @@
       await DB.update(Object.fromEntries(b.map(h => ['hazards/' + DB.key(), hazRow({ ...h, date: to })]))); dlg.close(); toast(`${b.length}건을 가져왔습니다.`);
     });
   }
+  /* 엑셀 파일이나 붙여 넣은 표로 여러 건 등록. 제목 줄의 이름으로 열을 찾으므로 순서는 상관없음 */
+  const HBMAX = 200;
+  const HR = [['equip', /장비/], ['people', /인원/], ['time', /시간|시각/], ['lead', /지휘|책임자|관리감독/], ['check', /점검|확인자/], ['plan', /대책|조치/], ['type', /구분|종류|공종|유형/], ['risk', /위험요인|위험요소|유해위험$|^위험$/], ['co', /업체|협력사|회사/], ['place', /위치|장소|구간/], ['name', /작업명|작업내용|세부작업|공사명|^(고위험)?작업$/], ['date', /작업일자?$|^일자$|^날짜$|작업날짜/], ['site', /^현장(명|구분)?$|^단지/]];
+  const HW = [['항타기', /항타|천공/], ['고소작업', /고소|달비계|외벽/], ['비계·거푸집', /비계|거푸집|동바리|갱폼/], ['콘크리트 타설', /타설|펌프카/], ['해체·철거', /해체|철거/], ['화기작업', /화기|용접|용단/], ['밀폐공간', /밀폐|맨홀|정화조|저수조/], ['양중', /양중|인양|크레인|리프트/], ['전기작업', /전기|활선/], ['중장비', /장비|굴착기|굴삭기|지게차|덤프/], ['굴착', /굴착|터파기|흙막이/]];
+  const hazType = (x, name) => HT[x] ? x : (HW.find(([, r]) => r.test(x)) || Object.keys(HT).filter(t => x.length > 1 && t.includes(x)).map(t => [t])[0] || x !== '기타' && HW.find(([, r]) => r.test(name)) || ['기타'])[0];
+  function hazTime(x) {
+    if (/종일|전일|주간/.test(x)) return '종일'; if (/야간/.test(x)) return '야간'; if (/오전/.test(x) && /오후/.test(x)) return '종일';
+    if (/오전/.test(x)) return '오전'; if (/오후/.test(x)) return '오후';
+    const h = [...x.matchAll(/(\d{1,2})\s*(?::\s*\d{2}|시)/g)].map(m => +m[1]); if (h.length < 2) return '종일';
+    return h[0] >= 18 ? '야간' : h[0] >= 12 ? '오후' : h[1] <= 12 && h[1] > h[0] ? '오전' : '종일';
+  }
+  const realDay = s => /^20\d\d-\d\d-\d\d$/.test(s) && dt(s).toLocaleDateString('sv-SE') === s;
+  /* 엑셀 날짜 번호, 2026-12-28, 26.12.28, 12/28, 12월 28일(월). 모르는 모양이면 '' */
+  function hazDate(x, d0, d1904) {
+    let y, m, d, a; x = x.trim(); const iso = (p, q, r) => `${p}-${String(q).padStart(2, '0')}-${String(r).padStart(2, '0')}`;
+    if (/^\d{5}(\.\d+)?$/.test(x)) return new Date((Math.floor(+x) - 25569 + (d1904 ? 1462 : 0)) * 864e5).toISOString().slice(0, 10);
+    if ((a = x.match(/^(\d{4})(\d\d)(\d\d)$/)) || (a = x.match(/^(?:(\d{4}|\d{2})[\s./\-년]+)?(\d{1,2})[\s./\-월]+(\d{1,2})[\s.일]*(?:\(?[월화수목금토일](?:요일)?\)?)?(?:\s*\d{1,2}:\d{2}(?::\d{2})?)?$/))) [, y, m, d] = a; else return '';
+    if (y) return realDay(iso(y.length === 2 ? '20' + y : y, m, d)) ? iso(y.length === 2 ? '20' + y : y, m, d) : '';
+    return [-1, 0, 1].map(n => iso(+d0.slice(0, 4) + n, m, d)).filter(realDay).sort((p, q) => Math.abs(dt(p) - dt(d0)) - Math.abs(dt(q) - dt(d0)))[0] || '';   // 연도가 없으면 가장 가까운 해
+  }
+  const siteOf = x => { const n = x.replace(/\s/g, ''), m = n.match(/([789])(?:단지|블록|BL)?$/i); return CFG.order.find(k => n === k || n === site(k).name || n === site(k).full) || (/용현|학익|부지조성|인프라/.test(n) ? 'I' : m ? m[1] : ''); };
+  const headOf = r => { const ix = {}; r.forEach((x, i) => { const n = x.replace(/\([^)]*\)/g, '').replace(/[^0-9A-Za-z가-힣]/g, ''), h = n && n.length <= 15 && HR.find(([, re]) => re.test(n)); if (h && !(h[0] in ix)) ix[h[0]] = i; }); return 'name' in ix && Object.keys(ix).length >= 4 ? ix : null; };
+  /* 표 → 고위험작업 줄. 제목 줄이 없으면 null (붙여 넣은 표는 양식 순서로 읽음) */
+  function hazTable(t, s, d0, loose) {
+    let n = t.rows.slice(0, 30).findIndex(headOf), ix = n < 0 ? null : headOf(t.rows[n]);
+    if (!ix) { if (!loose) return null; const k = t.rows.length && hazDate(t.rows[0][0] || '', d0) ? ['date', ...HK] : HK; ix = Object.fromEntries(k.map((x, i) => [x, i])); }
+    let day = d0, where = s;
+    return t.rows.slice(n + 1).filter(r => !headOf(r)).map(r => {
+      const g = Object.fromEntries(HR.map(([k]) => [k, (r[ix[k]] || '').trim()])); if (!['name', 'place', 'co', 'risk', 'plan'].some(k => g[k])) return null;
+      if (g.date) day = hazDate(g.date, d0, t.d1904); if (g.site) where = siteOf(g.site);   // 날짜·현장을 비운 줄은 윗줄과 같음
+      const p = g.people.match(/^\D*(\d+)(?:\.0+)?\D*$/), type = hazType(g.type, g.name);
+      return { ...g, date: day, site: where, type, time: hazTime(g.time), people: p ? p[1] : '', was: g.type && type === '기타' && g.type !== '기타' ? g.type : '' };
+    }).filter(Boolean);
+  }
   function hazBulk() {
-    const s = hazSite(), d0 = F.hd; let rows = [];
-    openDlg(html`<form id="f"><h2>엑셀 붙여넣기</h2><p>${chip(s)} ${dName(d0)}</p><p class="hint">열 순서: ${HH.join(', ')} <button type="button" class="link" id="tpl">엑셀 양식 받기</button></p>
-      <label>표 붙여 넣기<textarea id="bp" rows="5" placeholder="엑셀에서 표를 복사해 붙여 넣으세요"></textarea></label><ul id="cl" class="rows" aria-live="polite"></ul>
+    let s = hazSite(), rows = [], sheets = [], seq = 0; const mine = CFG.order.filter(k => canEdit({ site: k }));
+    openDlg(html`<form id="f" class="bulk hbk" novalidate><h2>엑셀로 등록</h2>
+      <div class="two">${admin ? html`<label>현장<select id="fs">${mine.map(k => html`<option value="${k}" ${k === s && new Raw('selected')}>${site(k).name}</option>`)}</select></label>` : html`<div class="fx"><span>현장</span>${chip(s)}</div>`}<label>작업일 <small>(표에 없을 때)</small><input type="date" id="d0" value="${F.hd}" required></label></div>
+      <div class="ups2"><label class="btn main up">엑셀 파일 고르기<input type="file" id="xf" accept=".xlsx,.xlsm,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"></label><a class="btn" href="hazard-form.xlsx" download="고위험작업_양식.xlsx">엑셀 양식 받기</a></div>
+      <p class="hint">쓰던 엑셀 표도 됩니다. ‘작업명, 작업 위치, 협력업체, 인원, 유해위험요인, 감소대책’ 제목이 있으면 순서가 달라도 찾아 넣습니다.</p>
+      <details class="pst"><summary>표를 복사해 붙여 넣기</summary><textarea id="bp" rows="3" aria-label="표 붙여 넣기" placeholder="엑셀에서 표를 복사해 붙여 넣으세요"></textarea></details>
+      <label id="shw" hidden>시트<select id="sh"></select></label><div id="sumr" class="bh" role="status"></div><ul id="cl" class="hz"></ul>
       <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main">등록</button></div></form>`);
-    const f = $('#f'); $('#tpl').onclick = () => saveCsv('고위험작업_양식.csv', [HH]);
-    $('#bp').oninput = e => {
-      const c = cells(e.target.value); let ix = HK.map((_, i) => i);
-      if (c.length && c[0].some(x => /작업명/.test(x))) { const h = c.shift(); ix = HH.map(n => h.findIndex(x => x.replace(/\s/g, '') === n.replace(/\s/g, ''))); }
-      rows = c.map(r => { const v = Object.fromEntries(HK.map((k, i) => [k, r[ix[i]] || ''])); v.people = v.people.replace(/[^\d]/g, ''); v.type = HT[v.type] ? v.type : Object.keys(HT).find(t => v.type && (t.includes(v.type) || v.type.includes(HT[t][0]))) || '기타'; v.time = TIMES.includes(v.time) ? v.time : TIMES[0]; return hazRow({ ...v, site: s, date: d0 }); });
-      put($('#cl'), rows.map((v, i) => html`<li><div class="evr">${TI(v.type)}<span><b>${i + 1}. ${v.name || '(작업명 없음)'}</b><small>${hazMeta({ ...v, place: v.place || '위치 없음', co: v.co || '업체 없음' })}</small>${hazBad(v) && html`<small class="warn">${hazBad(v)}</small>`}</span></div></li>`));
-    };
+    const f = $('#f'), err = $('.err', f), box = $('#cl'), go = f.querySelector('[type=submit]');
+    const key = v => [v.site, v.date, v.time, v.name, v.place, v.co].map(x => String(x || '').trim()).join('|');
+    const days = () => [...new Set(rows.map(v => v.date).filter(Boolean))], ready = () => days().every(d => hazOf(d) !== null);
+    function check() {
+      const have = new Set(days().flatMap(d => list(hazOf(d) || {})).map(key)), seen = new Set();
+      rows.forEach(v => { const k = key(v); v.bad = !v.site ? '현장 이름을 확인해 주세요.' : !canEdit(v) ? `${site(v.site).name} 작업은 그 현장에서 등록합니다. 이 줄을 빼 주세요.` : !realDay(v.date) ? '작업일을 확인해 주세요.' : hazBad(hazRow(v)) || (have.has(k) ? '이미 등록된 작업입니다. 이 줄을 빼 주세요.' : seen.has(k) ? '위에 같은 작업이 있습니다. 이 줄을 빼 주세요.' : ''); seen.add(k); });
+    }
+    const head = (v, i) => html`${TI(v.type)}<span><b>${i + 1}. ${v.name || '(작업명 없음)'}</b><small class="m">${realDay(v.date) ? dName(v.date) : '작업일 없음'} · ${admin && v.site && site(v.site).name + ' · '}${hazMeta({ ...v, place: v.place || '위치 없음', co: v.co || '업체 없음', people: v.people || '?' })}</small>${v.was && html`<small class="m">구분 ‘${v.was}’은 ‘기타’로 넣습니다.</small>`}<small class="m warn">${v.bad}</small></span>`;
+    const opt = (a, x, t = y => y) => a.map(o => html`<option value="${o}" ${o === x && new Raw('selected')}>${t(o)}</option>`);
+    const body = v => { const I = (k, t, a = '') => html`<label>${t}<input data-k="${k}" value="${v[k]}" maxlength="${HMAX[k] || 10}" ${new Raw(a)}></label>`; return html`<div class="hf">
+      ${(admin || !canEdit(v)) && html`<label>현장<select data-k="site">${!mine.includes(v.site) && html`<option value="">고르세요</option>`}${opt(mine, v.site, k => site(k).name)}</select></label>`}
+      ${I('date', '작업일', 'type="date"')}<label>시간<select data-k="time">${opt(TIMES, v.time)}</select></label><label>구분<select data-k="type">${opt(Object.keys(HT), v.type)}</select></label>${I('people', '인원', 'type="number" min="1" max="999" inputmode="numeric"')}
+      ${I('name', '작업명')}${I('place', '작업 위치')}${I('co', '협력업체')}${I('lead', '작업지휘자')}${I('check', '점검자')}${I('equip', '사용 장비')}
+      ${[['risk', '유해위험요인'], ['plan', '감소대책']].map(([k, t]) => html`<label class="w">${t}<textarea data-k="${k}" rows="3">${v[k]}</textarea></label>`)}
+      <button type="button" class="btn sm" data-rm>이 줄 빼기</button></div>`; };
+    /* 고치는 동안 입력칸을 잃지 않게 제목만 다시 그림 */
+    function marks() {
+      check(); const n = rows.filter(v => v.bad).length;
+      [...box.children].forEach((li, i) => { put($('summary', li), head(rows[i], i)); li.classList.toggle('bad', !!rows[i].bad); });
+      put($('#sumr'), rows.length ? html`<span><b>${rows.length}건</b>을 읽었습니다. ${n ? html`<b class="warn">${n}건은 고치거나 빼 주세요.</b>` : ready() ? '내용을 확인한 뒤 등록하세요.' : '이미 등록된 작업인지 확인하는 중입니다…'}</span>${n > 0 && html`<button type="button" class="btn sm" id="rmb">빨간 줄 모두 빼기</button>`}` : '');
+      go.textContent = rows.length ? `${rows.length}건 등록` : '등록';
+    }
+    function show(a) {
+      const over = a.length - HBMAX; rows = a.slice(0, HBMAX); err.textContent = over > 0 ? `한 번에 ${HBMAX}건까지입니다. 뒤의 ${over}건은 넣지 못했으니 나누어 올려 주세요.` : '';
+      if (days().length > 62) { rows = []; err.textContent = '작업일이 62일을 넘습니다. 기간을 나누어 올려 주세요.'; }
+      put(box, rows.map(() => html`<li><details><summary></summary></details></li>`)); marks();
+      [...box.children].forEach((li, i) => { if (rows[i].bad && i < 200) li.firstChild.open = true; });
+      const me_ = ++seq, t0 = Date.now(); (function wait() { if (me_ !== seq || !f.isConnected || ready() && Date.now() - t0 > 100) { if (me_ === seq && f.isConnected) marks(); return; } if (Date.now() - t0 < 15e3) setTimeout(wait, 150); })();
+    }
+    const d0 = () => $('#d0').value || today(), pick = i => show(hazTable(sheets[i], s, d0()));
+    async function load(file) {
+      const me_ = ++seq; err.textContent = ''; $('#shw').hidden = true; rows = []; put(box, ''); put($('#sumr'), '파일을 읽는 중입니다…');
+      try {
+        const a = await readSheets(file); if (me_ !== seq || !f.isConnected) return;
+        const ok = a.filter(x => !/예시|작성.?방법/.test(x.name)).map(x => [x, hazTable(x, s, d0())]).filter(x => x[1]);
+        if (!ok.length) throw say('표의 제목 줄을 찾지 못했습니다. ‘작업명, 작업 위치, 협력업체, 인원, 유해위험요인, 감소대책’이 한 줄에 있는지 확인하거나 ‘엑셀 양식 받기’의 양식을 써 주세요.');
+        sheets = ok.filter(x => x[1].length).map(x => x[0]); if (!sheets.length) throw say('제목 줄 아래에 적힌 작업이 없습니다. 내용을 적어 저장한 뒤 다시 올려 주세요.');
+        put($('#sh'), sheets.map((x, i) => html`<option value="${i}">${x.name}</option>`)); $('#shw').hidden = sheets.length < 2; pick(0);
+      } catch (x) { if (me_ !== seq || !f.isConnected) return; sheets = []; marks(); err.textContent = x.say || '파일을 읽지 못했습니다. 표를 복사해 붙여 넣어 주세요.'; if (!x.say) console.error(x); }
+    }
+    const paste = () => { const t = $('#bp').value; sheets = [{ rows: cells(t, '\t', '\n') }]; $('#shw').hidden = true; show(hazTable(sheets[0], s, d0(), true)); };
+    const again = () => { if ($('#bp').value.trim()) paste(); else if (sheets.length) pick(+$('#sh').value || 0); };
+    $('#xf').onchange = e => { const x = e.target.files[0]; e.target.value = ''; if (x) { $('#bp').value = ''; load(x); } };
+    $('#sh').onchange = e => pick(+e.target.value); $('#bp').oninput = paste; $('#d0').onchange = again; if ($('#fs')) $('#fs').onchange = e => { s = e.target.value; again(); };
+    box.addEventListener('toggle', e => { const d = e.target, li = d.parentNode, v = rows[[...box.children].indexOf(li)]; if (d.open && v && !$('.hf', d)) d.insertAdjacentHTML('beforeend', esc(body(v))); }, true);
+    for (const n of ['input', 'change']) box.addEventListener(n, e => { const k = e.target.dataset.k; if (!k) return; const v = rows[[...box.children].indexOf(e.target.closest('li'))]; v[k] = e.target.value; if (k === 'type') v.was = ''; if (n === 'change') marks(); });
+    f.addEventListener('click', e => {
+      if (e.target.closest('[data-rm]')) { const li = e.target.closest('li'); rows.splice([...box.children].indexOf(li), 1); li.remove(); marks(); err.textContent = ''; }
+      if (e.target.id === 'rmb') { [...box.children].forEach((li, i) => { if (rows[i].bad) li.remove(); }); rows = rows.filter(v => !v.bad); marks(); err.textContent = ''; }
+    });
     onSubmit(f, async () => {
-      need(); if (!rows.length) throw say('붙여 넣은 줄이 없습니다.'); if (rows.length > 50) throw say('한 번에 50줄까지입니다.');
-      const n = rows.filter(hazBad).length; if (n) throw say(`${n}줄을 고쳐 다시 붙여 넣어 주세요. 아직 아무것도 등록하지 않았습니다.`);
-      await DB.update(Object.fromEntries(rows.map(v => ['hazards/' + DB.key(), v]))); dlg.close(); toast(`${rows.length}건을 등록했습니다.`);
+      need(); if (!rows.length) throw say('먼저 엑셀 파일을 고르거나 표를 붙여 넣어 주세요.');
+      for (let i = 0; i < 50 && !ready(); i++) await new Promise(r => setTimeout(r, 200));
+      if (!ready()) throw say('이미 등록된 작업인지 확인하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.');
+      marks(); const n = rows.filter(v => v.bad).length;
+      if (n) { const li = $('.bad', box); li.firstChild.open = true; li.scrollIntoView({ block: 'center' }); throw say(`${n}건을 고치거나 빼 주세요. 아직 아무것도 등록하지 않았습니다.`); }
+      const a = days().sort(), c = rows.length;
+      await DB.update(Object.fromEntries(rows.map(v => ['hazards/' + DB.key(), hazRow(v)]))); seq++; F.hd = a.includes(F.hd) ? F.hd : a[0]; dlg.close();
+      toast(`${c}건을 등록했습니다.${a.length > 1 ? ` 작업일은 ${dName(a[0])}부터 ${dName(a[a.length - 1])}까지입니다.` : ''}`); if (tab === 'hw') viewHaz();
     });
   }
   const PLAN_ACT = {
@@ -1267,7 +1361,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 20;   // sw.js 의 CACHE 번호와 같게
+  const VER = 21;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [

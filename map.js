@@ -1,9 +1,9 @@
-/* 위치도: 7·8·9단지와 인프라 부지. 끌어서 이동, 두 손가락·휠·버튼으로 확대 */
+/* 위치도: 7·8·9단지와 용현학익1블럭부지조성공사 부지. 끌어서 이동, 두 손가락·휠·버튼으로 확대 */
 (function () {
   const FULL = { x: 430, y: 40, w: 1620, h: 1458 };
   const VIEW = { all: FULL, 7: [1190, 950, 520], 8: [1120, 790, 430], 9: [870, 830, 480], I: FULL };
   const COLOR = { 7: '#1E78D2', 8: '#D9600A', 9: '#CF2E2E', I: '#7B1FA2' };
-  const LABEL = { 9: [870, 834], 8: [1104, 802], 7: [1202, 954], I: [1142, 356], I2: [1130, 1310], I3: [1850, 560] };   // 인프라는 넓어서 이름표 세 곳
+  const LABEL = { 9: [870, 834], 8: [1104, 802], 7: [1202, 954], I: [1142, 356], I2: [1130, 1310], I3: [1850, 560] };   // 용현학익1블럭부지조성공사는 넓어서 이름표 세 곳
   let seq = 0;
   const mid = k => [LABEL[k][0], LABEL[k][1] - 42];   // 자리를 안 찍은 자재를 묶어 보일 곳: 현장 이름표 바로 위
 
@@ -24,7 +24,7 @@
     const still = opt.still;   // 대시보드: 움직이지 않는 지도. 화면을 넘길 때 걸리지 않게 함
     el.classList.add('map');
     el.innerHTML = (ph ? `<svg role="group" aria-label="현장 전경사진" style="aspect-ratio:${ph.w}/${ph.h}"><image href="${ph.img}" width="${all.w}" height="${all.h}" preserveAspectRatio="none"/><g class="mv-top"></g></svg>` : `
-      <svg role="group" aria-label="7·8·9단지와 인프라 부지 위치도">
+      <svg role="group" aria-label="7·8·9단지와 용현학익1블럭부지조성공사 부지 위치도">
         <defs><mask id="${id}"><rect x="430" y="40" width="1620" height="1458" fill="#fff"/>
           <path d="${g.I}" fill="#000"/><path d="${g.cut}" fill="#fff"/><path d="${g[7]}${g[8]}${g[9]}" fill="#000"/></mask></defs>
         <image class="mv-img" ${MapView.src ? `href="${MapView.src}"` : ''} x="430" y="40" width="1620" height="1458" preserveAspectRatio="none"/>
@@ -50,8 +50,8 @@
       const at = (x, y) => `transform="translate(${x} ${y}) scale(${k * small})"`;
       top.innerHTML = (ph ? [] : Object.keys(LABEL)).map(key => {
         const s = key[0];
-        const t = CFG.sites[s].name, w = t.length * 14 + 16;
-        return `<g ${at(...LABEL[key])} pointer-events="none"><rect x="${-w / 2}" y="-13" width="${w}" height="26" rx="4" fill="#fff" stroke="${COLOR[s]}" stroke-width="2"/><text y="5" text-anchor="middle" font-size="14" font-weight="700" fill="${COLOR[s]}">${t}</text></g>`;
+        const t = s === 'I' ? ['용현학익1블럭', '부지조성공사'] : [CFG.sites[s].name], w = Math.max(...t.map(x => x.length)) * 14 + 16;
+        return `<g ${at(...LABEL[key])} pointer-events="none"><rect x="${-w / 2}" y="-13" width="${w}" height="${8 + t.length * 18}" rx="4" fill="#fff" stroke="${COLOR[s]}" stroke-width="2"/>${t.map((x, i) => `<text y="${5 + i * 18}" text-anchor="middle" font-size="14" font-weight="700" fill="${COLOR[s]}">${x}</text>`).join('')}</g>`;
       }).join('') + pins.map((p, i) =>
         `<g ${at(p.x, p.y)} class="mv-pin" ${opt.onPin ? `role="button" tabindex="0" data-i="${i}"` : ''}><title></title><circle r="22" fill="transparent"/><path d="M0 0C-5-8-14-13-14-24a14 14 0 1 1 28 0C14-13 5-8 0 0Z" fill="${COLOR[p.site]}" stroke="#fff" stroke-width="2.5"/><text y="-19" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${p.n || ''}</text></g>`).join('');
       top.querySelectorAll('.mv-pin').forEach((e, i) => { e.querySelector('title').textContent = pins[i].label || ''; });
