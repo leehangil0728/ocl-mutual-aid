@@ -164,7 +164,7 @@
   }
 
   /* 로그인 상태가 바뀔 때마다 여기서 시작 */
-  function reset() { offs.forEach(f => f()); offs = []; items = {}; loans = null; users = {}; MapView.load = null; MapView.src = ''; me = null; admin = false; map = null; edits = null; placing = false; if (offSos) offSos(); offSos = null; sos = null; if (offLog) offLog(); offLog = null; logs = null; F.led = ''; if (offUsers) offUsers(); offUsers = null; mgr = false; mgrs = {}; photos = {}; photoWait = {}; byItem = {}; held = {}; }
+  function reset() { offs.forEach(f => f()); offs = []; items = {}; loans = null; users = {}; MapView.load = null; MapView.src = ''; me = null; admin = false; map = null; edits = null; placing = false; if (offSos) offSos(); offSos = null; sos = null; if (offLog) offLog(); offLog = null; logs = null; F.led = ''; if (offUsers) offUsers(); offUsers = null; mgr = false; mgrs = {}; photos = {}; photoWait = {}; byItem = {}; held = {}; draft = null; }
   function enter(u) {
     reset(); authUser = u;
     if (dlg.open) dlg.close();
@@ -350,7 +350,7 @@
   /* ===== 자재 ===== */
   function viewItems() {
     put($('#main'), html`
-      <div class="mhead"><h2>자재 현황</h2><button class="btn main" data-act="add">${admin ? '' : site(mySite()).name + ' '}자재 등록</button></div>
+      <div class="mhead"><h2>자재 현황</h2><div class="ac"><button class="btn" data-act="bulk">일괄 등록</button><button class="btn main" data-act="add">${admin ? '' : site(mySite()).name + ' '}자재 등록</button></div></div>
       <div class="filter">
         <div class="seg" role="group" aria-label="현장">${['all', ...CFG.order].map(k => html`<button data-site="${k}" aria-pressed="${F.site === k}">${k === 'all' ? '전체' : site(k).name}</button>`)}</div>
         <input id="q" type="search" placeholder="자재 이름이나 위치로 찾기" aria-label="자재 찾기" value="${F.q}">
@@ -399,7 +399,7 @@
   function drawItems() {
     const a = filtered(), none = !Object.keys(items).length && !borrowed().length;
     put($('#ilist'), a.length ? html`<div class="ihead" aria-hidden="true"><span>자재</span><span>대여 가능 / 보유 수량</span><span>보관 위치</span><span></span></div><ul class="items">${a.map(row)}</ul>`
-      : html`<p class="empty">${none ? '아직 등록된 자재가 없습니다. ‘자재 등록’으로 우리 현장 자재부터 올려 주세요.' : '조건에 맞는 자재가 없습니다. 다른 현장이나 구분으로 찾아 보세요.'}</p>`);
+      : html`<p class="empty">${none ? '아직 등록된 자재가 없습니다. ‘자재 등록’이나 ‘일괄 등록’으로 우리 현장 자재부터 올려 주세요.' : '조건에 맞는 자재가 없습니다. 다른 현장이나 구분으로 찾아 보세요.'}</p>`);
   }
   /* 수량이 바뀔 때는 항상 대장 기록을 같이 씀. 규칙이 둘 중 하나만 쓰는 것을 막음 */
   const at = (id, v) => Object.fromEntries(Object.entries(v).map(([k, x]) => [`items/${id}/${k}`, x]));
@@ -481,6 +481,101 @@
         if (q > 0) await DB.update({ [`items/${id}/qty`]: DB.inc(-q), ...entry(items[id].site, id, items[id].name, items[id].unit, -q, '목록에서 삭제') });
         await DB.update({ ['items/' + id]: null }); dlg.close(); toast('삭제했습니다.'); } catch (x) { $('.err', f).textContent = x.say || why(x); }
     };
+  }
+
+  /* ===== 자재 일괄 등록 =====
+     엑셀 표를 붙여 넣거나 여러 줄을 적어 한 번에 저장. 적던 내용은 창을 닫아도 남겨 둠 */
+  let draft = null;
+  const BK = ['name', 'cat', 'qty', 'unit', 'place', 'memo'], BH = ['자재 이름', '구분', '수량', '단위', '보관 위치', '메모'], BMAX = 200;
+  const BRE = { name: /이름|품명|자재명|품목|물품|^자재$/, cat: /구분|분류/, qty: /수량|개수/, unit: /단위/, place: /위치|장소/, memo: /메모|비고/ };
+  function cells(t) {
+    const rows = [[]]; let c = '', q = false; t = t.replace(/\r\n?/g, '\n');
+    const end = () => { rows[rows.length - 1].push(c.trim()); c = ''; };
+    for (let i = 0; i < t.length; i++) {
+      const x = t[i];
+      if (q) { if (x !== '"') c += x === '\n' ? ' ' : x; else if (t[i + 1] === '"') { c += x; i++; } else q = false; }
+      else if (x === '"' && !c) q = true;
+      else if (x === '\t') end(); else if (x === '\n') { end(); rows.push([]); } else c += x;
+    }
+    end(); return rows.filter(r => r.some(Boolean));
+  }
+  function parseBulk(t) {
+    const a = cells(t); let ix = Object.fromEntries(BK.map((k, n) => [k, n]));
+    if (a.length && a[0].some(x => BRE.name.test(x)) && a[0].some(x => BRE.qty.test(x))) { const h = a.shift(); ix = Object.fromEntries(BK.map(k => [k, h.findIndex(x => BRE[k].test(x))])); }   // 제목 줄이 있으면 열 순서는 상관없음
+    return a.map(r => {
+      const v = Object.fromEntries(BK.map(k => [k, r[ix[k]] || ''])), m = v.qty.match(/^([\d,]+)\s*(\D*)$/);
+      if (m) { v.qty = m[1].replace(/,/g, ''); v.unit = v.unit || m[2].trim(); }
+      v.unit = !v.unit || /^ea$/i.test(v.unit) ? 'EA' : /^box$/i.test(v.unit) ? '박스' : v.unit;
+      if (v.cat && !CFG.cats.includes(v.cat)) { v.cat0 = v.cat; v.cat = CFG.cats.find(c => v.cat.includes(c) || c.includes(v.cat)) || '기타'; }
+      return v;
+    });
+  }
+  function bulkForm(st) {
+    const s = st || (draft && canEdit({ site: draft.s }) ? draft.s : mySite());
+    const blank = () => ({ cat: CFG.cats[0], unit: UNITS[0] });
+    const line = v => { const own = !UNITS.includes(v.unit); return html`<fieldset class="br"><legend class="no"></legend>
+      <input data-k="name" value="${v.name}" maxlength="60" placeholder="자재 이름" aria-label="자재 이름">
+      <select data-k="cat" aria-label="구분">${CFG.cats.map(c => html`<option ${c === v.cat && new Raw('selected')}>${c}</option>`)}</select>
+      <input data-k="qty" value="${v.qty}" type="number" inputmode="numeric" min="1" max="99999" step="1" placeholder="수량" aria-label="수량">
+      <div class="u"><select data-unit aria-label="단위">${UNITS.map(u => html`<option ${u === v.unit && new Raw('selected')}>${u}</option>`)}<option value="" ${own && new Raw('selected')}>직접 입력</option></select><input data-k="unit" value="${v.unit}" maxlength="10" placeholder="예: 포" aria-label="단위 직접 입력" ${!own && new Raw('hidden')}></div>
+      <input data-k="place" value="${v.place}" maxlength="80" list="places" placeholder="보관 위치" aria-label="보관 위치">
+      <input data-k="memo" value="${v.memo}" maxlength="200" placeholder="메모 (선택)" aria-label="메모">
+      <button type="button" class="rm" aria-label="이 줄 지우기">✕</button><p class="rerr"></p></fieldset>`; };
+    openDlg(html`<form id="f" class="bulk" novalidate><h2>자재 일괄 등록</h2>
+      ${admin ? html`<label>현장<select id="fs">${CFG.order.map(k => html`<option value="${k}" ${k === s && new Raw('selected')}>${site(k).name}</option>`)}</select></label>` : html`<p>${chip(s)}</p>`}
+      <label>엑셀에서 붙여 넣기<textarea id="bp" rows="2" placeholder="엑셀에서 표를 복사해 여기에 붙여 넣으면 아래 줄이 채워집니다"></textarea></label>
+      <p class="hint" id="bt">열 순서: 자재 이름, 구분, 수량, 단위, 보관 위치, 메모 <button type="button" class="link" id="bx">엑셀 양식 받기</button></p>
+      <div><div class="br bhead" aria-hidden="true"><span></span>${BH.map(h => html`<span>${h}</span>`)}<span></span></div><div id="brs"></div></div>
+      <datalist id="places">${[...new Set(list(items).filter(x => x.site === s).map(x => x.place))].map(p => html`<option value="${p}">`)}</datalist>
+      <button type="button" class="btn" id="bmore">5줄 추가</button>
+      <p class="hint">보관 위치를 비우면 바로 윗줄과 같은 위치로 등록합니다. 빈 줄은 저장하지 않습니다.</p>
+      <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main">등록</button></div></form>`);
+    const f = $('#f'), box = $('#brs'), el = (r, k) => r.querySelector(`[data-k=${k}]`);
+    const read = r => Object.fromEntries(BK.map(k => [k, el(r, k).value.trim()])), used = v => v.name || v.qty || v.place || v.memo;
+    const rows = () => [...box.children], live = () => rows().filter(r => used(read(r)));
+    const sync = () => { rows().forEach((r, n) => { r.querySelector('.no').textContent = n + 1; }); const a = live(); draft = a.length ? { s, rows: a.map(read) } : null; f.querySelector('[type=submit]').textContent = a.length ? `${a.length}건 등록` : '등록'; };
+    const add = a => { box.insertAdjacentHTML('beforeend', a.slice(0, BMAX - rows().length).map(v => esc(line(v))).join('')); sync(); };
+    const blanks = n => add(Array.from({ length: n }, blank));
+    const paste = t => {
+      const a = parseBulk(t); if (!a.length) return;
+      rows().forEach(r => { if (!used(read(r))) r.remove(); });
+      const room = BMAX - rows().length, etc = [...new Set(a.filter(v => v.cat0 && v.cat === '기타').map(v => v.cat0))];
+      add(a.map(v => ({ ...v, cat: v.cat || CFG.cats[0] })));
+      $('.err', f).textContent = a.length > room ? `한 번에 ${BMAX}줄까지입니다. ${a.length - room}줄은 넣지 못했으니 등록한 뒤 이어서 붙여 넣어 주세요.` : '';
+      toast(`${Math.min(a.length, room)}줄을 넣었습니다.${etc.length ? ` 없는 구분(${etc.slice(0, 3).join(', ')})은 ‘기타’로 넣었습니다.` : ''} 내용을 확인한 뒤 등록하세요.`);
+    };
+    if (draft) add(draft.rows); else blanks(innerWidth < 768 ? 3 : 5);
+    if ($('#fs')) $('#fs').onchange = e => { if (draft) draft.s = e.target.value; bulkForm(e.target.value); $('#fs').focus(); };
+    $('#bmore').onclick = () => { const n = rows().length; blanks(5); if (rows()[n]) el(rows()[n], 'name').focus(); };
+    $('#bx').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + BH.join(',') + '\r\n'], { type: 'text/csv' })); a.download = '자재_일괄등록_양식.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+    f.addEventListener('paste', e => { const t = e.clipboardData ? e.clipboardData.getData('text/plain') : ''; if (t && (e.target.id === 'bp' || /[\t\n]/.test(t.trim()))) { e.preventDefault(); paste(t); } });
+    $('#bp').oninput = e => { if (/[\t\n]/.test(e.target.value.trim())) { paste(e.target.value); e.target.value = ''; } };   // 붙여넣기 신호를 주지 않는 휴대폰 자판
+    box.onclick = e => { if (e.target.closest('.rm')) { e.target.closest('.br').remove(); if (!rows().length) blanks(1); sync(); } };
+    for (const n of ['input', 'change']) box.addEventListener(n, e => { const r = e.target.closest('.br'); r.classList.remove('bad'); r.querySelector('.rerr').textContent = ''; sync(); });
+    onSubmit(f, async () => {
+      need();
+      if ($('#bp').value.trim()) { paste($('#bp').value); $('#bp').value = ''; throw say('붙여 넣은 내용을 아래 줄에 넣었습니다. 확인한 뒤 다시 눌러 주세요.'); }
+      const a = live(), seen = new Set(), have = new Set(list(items).filter(x => x.site === s).map(x => x.name + '|' + x.place)); let last = '', bad = 0;
+      if (!a.length) throw say('등록할 자재를 한 줄 이상 적어 주세요.');
+      const jobs = a.map(r => {
+        const v = read(r), key = v.name + '|' + (v.place = v.place || last), q = +v.qty; last = v.place;
+        const e = !v.name ? '자재 이름을 적어 주세요.' : !(Number.isInteger(q) && q >= 1 && q <= 99999) ? '수량은 1 이상의 숫자로 적어 주세요.' : !v.unit ? '단위를 적어 주세요.' : !v.place ? '보관 위치를 적어 주세요.'
+          : v.name.length > 60 || v.unit.length > 10 || v.place.length > 80 || v.memo.length > 200 ? '글이 너무 깁니다. 이름 60자, 단위 10자, 위치 80자, 메모 200자까지입니다.'
+          : have.has(key) ? '이미 등록된 자재입니다. 이 줄을 지우고 ‘반입·반출’에서 수량을 바꿔 주세요.' : seen.has(key) ? '위에 같은 자재가 있습니다. 한 줄로 합쳐 주세요.' : '';
+        seen.add(key); r.classList.toggle('bad', !!e); r.querySelector('.rerr').textContent = e; if (e) bad++;
+        return { r, v: { ...v, memo: v.memo || null, qty: q, site: s } };
+      });
+      if (bad) { box.querySelector('.bad').scrollIntoView({ block: 'center' }); throw say(`${bad}줄을 고쳐 주세요. 아직 아무것도 등록하지 않았습니다.`); }
+      jobs.forEach(j => { el(j.r, 'place').value = j.v.place; });
+      let n = 0; const pin = jobs.some(j => { const c = coords(s, j.v.place); return c.x == null && c.px == null; });
+      for (let i = 0; i < jobs.length; i += 25) {
+        const part = jobs.slice(i, i + 25);
+        try { await DB.update(Object.assign({}, ...part.map(j => fresh(j.v)))); }
+        catch (x) { throw say(`${n ? n + '건은 등록했습니다. 남은 줄만 다시 눌러 주세요. ' : ''}${x.say || why(x)}`); }
+        part.forEach(j => j.r.remove()); n += part.length; sync();
+      }
+      draft = null; dlg.close(); toast(`${n}건을 등록했습니다.${pin ? ' 위치도에서 자리를 지정하면 핀이 생깁니다.' : ''}`);
+    });
   }
 
   /* ===== 위치도 =====
@@ -916,7 +1011,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 16;   // sw.js 의 CACHE 번호와 같게
+  const VER = 17;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [
@@ -972,7 +1067,7 @@
   /* ===== 누름 처리 ===== */
   const ACT = {
     reload: () => location.reload(), myEdit, myPw, howInstall, howNotify: () => how('알림 켜는 방법', notifyBox()), toLoans: () => { F.loan = 'open'; goTab('loans'); }, mine: () => { F.site = mySite(); goTab('items'); },
-    add: () => itemForm(null, admin && F.site !== 'all' ? F.site : ''), edit: id => itemForm(id), move: moveForm, hist, place: () => { placing = !placing; spotKey = null; if (placing && !(admin && F.map !== 'all')) F.map = mySite(); viewMap(); }, spots: () => { spotKey = null; spotList(); },
+    bulk: () => bulkForm(admin && F.site !== 'all' && !draft ? F.site : ''), add: () => itemForm(null, admin && F.site !== 'all' ? F.site : ''), edit: id => itemForm(id), move: moveForm, hist, place: () => { placing = !placing; spotKey = null; if (placing && !(admin && F.map !== 'all')) F.map = mySite(); viewMap(); }, spots: () => { spotKey = null; spotList(); },
     spotMove: id => { placing = id; F.map = id.split('|')[0]; viewMap(); scrollTo(0, 0); }, layer: id => { layer = id; placing = false; viewMap(); },
     mgrOn: async id => { await DB.update({ [`managers/${users[id].site}/${id}`]: true }); DB.ping('mgr', id).catch(() => {}); toast(`${users[id].name} 님에게 ${site(users[id].site).name} 관리자 권한을 부여했습니다.`); },
     mgrOff: async id => { await DB.update({ [`managers/${users[id].site}/${id}`]: null }); toast('관리자 권한을 해제했습니다.'); }, csv, print: () => window.print(), borrow, borrowNew: () => borrow(), sosNew, sosHelp, sosEnd: id => sosEnd(id, 'end'), sosCancel: id => sosEnd(id, 'cancel'), lend, give, deny: id => deny(id), done,

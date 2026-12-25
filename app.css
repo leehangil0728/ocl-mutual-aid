@@ -131,6 +131,20 @@ label[hidden] { display: none; }
 .how { display: grid; gap: 16px; padding: 20px; } .how ol { display: grid; gap: 8px; }
 .sX { --c: var(--ink); } .three { display: grid; grid-template-columns: 1fr 76px 112px; gap: 8px; } .three select { padding: 8px 6px; }
 .mat { padding: 12px; border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 12px; } #mats { display: grid; gap: 12px; } .mat .btn { align-self: end; min-height: 48px; } .btn[hidden] { display: none; }
+/* 일괄 등록: 휴대폰은 한 자재가 한 칸, PC는 표 */
+dialog:has(.bulk) { width: min(1080px, calc(100vw - 16px)); }
+.bulk textarea { width: 100%; margin-top: 4px; padding: 10px 12px; font: inherit; font-weight: 400; border: 1px solid #8a969f; border-radius: 6px; resize: vertical; } #brs { display: grid; gap: 12px; }
+.br { position: relative; min-width: 0; display: grid; gap: 8px; align-items: start; grid-template-columns: 1.4fr .9fr 1.4fr; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.br input, .br select { width: 100%; min-width: 0; margin: 0; } .br [hidden] { display: none; } .br select { padding-inline: 8px 4px; } .br .u { display: grid; gap: 4px; min-width: 0; }
+.br [data-k=name], .br [data-k=place], .br [data-k=memo] { grid-column: 1 / -1; } .br .no { float: left; padding: 0; font-weight: 700; color: var(--sub); }
+.br .rm { position: absolute; top: 0; right: 0; width: 44px; height: 40px; border: 0; background: none; color: var(--sub); font-size: 16px; }
+.br .rerr { grid-column: 1 / -1; color: var(--red); font-size: 14px; font-weight: 600; } .rerr:empty { display: none; } .br.bad { border-color: var(--red); background: var(--redbg); } .bhead { display: none; }
+@media (max-width: 767px) { #brs .br { padding-top: 0; } #brs .no { width: 100%; line-height: 40px; } }
+@media (min-width: 768px) {
+  #brs { gap: 0; } .br, .bhead { display: grid; grid-template-columns: 24px minmax(0, 1.5fr) 118px 84px 112px minmax(0, 1.5fr) minmax(0, 1fr) 36px; padding: 6px 4px; border: 0; border-radius: 0; }
+  .br [data-k=name], .br [data-k=place], .br [data-k=memo] { grid-column: auto; } .br .no { position: absolute; left: 4px; top: 16px; } .br [data-k=name] { grid-column: 2; }
+  .br .rm { position: static; width: 36px; height: 48px; } .br .rerr { grid-column: 2 / -1; } .bhead { font-size: 14px; font-weight: 600; color: var(--sub); padding-block: 0; }
+}
 .spots { background: #fff; border: 1px solid var(--line); border-radius: 8px; } .spots li + li { border-top: 1px solid var(--line); }
 .spots button { width: 100%; padding: 12px 16px; border: 0; background: none; text-align: left; } .spots button span:last-child { display: block; font-size: 15px; color: var(--sub); }
 .dates { grid-template-columns: 1fr; }
