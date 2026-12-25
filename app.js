@@ -1134,15 +1134,21 @@
       return { ...g, date: day, site: where, type, time: hazTime(g.time), people: p ? p[1] : '', was: g.type && type === '기타' && g.type !== '기타' ? g.type : '' };
     }).filter(Boolean);
   }
+  /* 버튼을 누르면 양식을 바로 받음. 받아 둔 양식을 아직 올리지 않았으면 다시 받지 않음(등록하면 풀림) */
+  const FORMK = 'hazForm:';
   function hazBulk() {
+    const fk = FORMK + authUser.uid; let had = false; try { had = !!localStorage.getItem(fk); } catch (e) {}
+    const mark = v => { try { v ? localStorage.setItem(fk, '1') : localStorage.removeItem(fk); } catch (e) {} };
     let s = hazSite(), rows = [], sheets = [], seq = 0; const mine = CFG.order.filter(k => canEdit({ site: k }));
     openDlg(html`<form id="f" class="bulk hbk" novalidate><h2>엑셀로 등록</h2>
       <div class="two">${admin ? html`<label>현장<select id="fs">${mine.map(k => html`<option value="${k}" ${k === s && new Raw('selected')}>${site(k).name}</option>`)}</select></label>` : html`<div class="fx"><span>현장</span>${chip(s)}</div>`}<label>작업일 <small>(표에 없을 때)</small><input type="date" id="d0" value="${F.hd}" required></label></div>
-      <div class="ups2"><label class="btn main up">엑셀 파일 고르기<input type="file" id="xf" accept=".xlsx,.xlsm,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"></label><a class="btn" href="hazard-form.xlsx" download="고위험작업_양식.xlsx">엑셀 양식 받기</a></div>
-      <p class="hint">쓰던 엑셀 표도 됩니다. ‘작업명, 작업 위치, 협력업체, 인원, 유해위험요인, 감소대책’ 제목이 있으면 순서가 달라도 찾아 넣습니다.</p>
+      <p class="hint" id="fmsg" role="status">${had ? '받아 둔 양식에 적어 저장한 뒤 올려 주세요. 새로 받으려면 ‘엑셀 양식 받기’를 누르세요.' : '엑셀 양식을 받았습니다. 내려받은 ‘고위험작업_양식’ 파일에 적어 저장한 뒤 올려 주세요.'}</p>
+      <div class="ups2"><a class="btn" id="fdl" href="hazard-form.xlsx" download="고위험작업_양식.xlsx">엑셀 양식 받기</a><label class="btn main up">작성한 엑셀 올리기<input type="file" id="xf" accept=".xlsx,.xlsm,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"></label></div>
+      <p class="hint">올리면 바로 등록됩니다. 틀린 줄이 있으면 등록하지 않고 빨갛게 알려 줍니다.</p>
       <details class="pst"><summary>표를 복사해 붙여 넣기</summary><textarea id="bp" rows="3" aria-label="표 붙여 넣기" placeholder="엑셀에서 표를 복사해 붙여 넣으세요"></textarea></details>
       <label id="shw" hidden>시트<select id="sh"></select></label><div id="sumr" class="bh" role="status"></div><ul id="cl" class="hz"></ul>
-      <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main">등록</button></div></form>`);
+      <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main" hidden>등록</button></div></form>`);
+    $('#fdl').addEventListener('click', () => mark(true)); if (!had) $('#fdl').click();
     const f = $('#f'), err = $('.err', f), box = $('#cl'), go = f.querySelector('[type=submit]');
     const key = v => [v.site, v.date, v.time, v.name, v.place, v.co].map(x => String(x || '').trim()).join('|');
     const days = () => [...new Set(rows.map(v => v.date).filter(Boolean))], ready = () => days().every(d => hazOf(d) !== null);
@@ -1163,7 +1169,7 @@
       check(); const n = rows.filter(v => v.bad).length;
       [...box.children].forEach((li, i) => { put($('summary', li), head(rows[i], i)); li.classList.toggle('bad', !!rows[i].bad); });
       put($('#sumr'), rows.length ? html`<span><b>${rows.length}건</b>을 읽었습니다. ${n ? html`<b class="warn">${n}건은 고치거나 빼 주세요.</b>` : ready() ? '내용을 확인한 뒤 등록하세요.' : '이미 등록된 작업인지 확인하는 중입니다…'}</span>${n > 0 && html`<button type="button" class="btn sm" id="rmb">빨간 줄 모두 빼기</button>`}` : '');
-      go.textContent = rows.length ? `${rows.length}건 등록` : '등록';
+      go.textContent = `${rows.length}건 등록`; go.hidden = !rows.length;
     }
     function show(a) {
       const over = a.length - HBMAX; rows = a.slice(0, HBMAX); err.textContent = over > 0 ? `한 번에 ${HBMAX}건까지입니다. 뒤의 ${over}건은 넣지 못했으니 나누어 올려 주세요.` : '';
@@ -1181,6 +1187,10 @@
         if (!ok.length) throw say('표의 제목 줄을 찾지 못했습니다. ‘작업명, 작업 위치, 협력업체, 인원, 유해위험요인, 감소대책’이 한 줄에 있는지 확인하거나 ‘엑셀 양식 받기’의 양식을 써 주세요.');
         sheets = ok.filter(x => x[1].length).map(x => x[0]); if (!sheets.length) throw say('제목 줄 아래에 적힌 작업이 없습니다. 내용을 적어 저장한 뒤 다시 올려 주세요.');
         put($('#sh'), sheets.map((x, i) => html`<option value="${i}">${x.name}</option>`)); $('#shw').hidden = sheets.length < 2; pick(0);
+        /* 시트가 하나이고 틀린 줄이 없으면 바로 등록. 아니면 사람이 보고 누름 */
+        if (sheets.length > 1 || err.textContent) return; const my = seq, t0 = Date.now();
+        do await new Promise(r => setTimeout(r, 200)); while (!ready() && my === seq && f.isConnected && Date.now() - t0 < 15e3);
+        if (my !== seq || !f.isConnected) return; marks(); if (ready() && !rows.some(v => v.bad)) go.click();
       } catch (x) { if (me_ !== seq || !f.isConnected) return; sheets = []; marks(); err.textContent = x.say || '파일을 읽지 못했습니다. 표를 복사해 붙여 넣어 주세요.'; if (!x.say) console.error(x); }
     }
     const paste = () => { const t = $('#bp').value; sheets = [{ rows: cells(t, '\t', '\n') }]; $('#shw').hidden = true; show(hazTable(sheets[0], s, d0(), true)); };
@@ -1200,8 +1210,8 @@
       marks(); const n = rows.filter(v => v.bad).length;
       if (n) { const li = $('.bad', box); li.firstChild.open = true; li.scrollIntoView({ block: 'center' }); throw say(`${n}건을 고치거나 빼 주세요. 아직 아무것도 등록하지 않았습니다.`); }
       const a = days().sort(), c = rows.length;
-      await DB.update(Object.fromEntries(rows.map(v => ['hazards/' + DB.key(), hazRow(v)]))); seq++; F.hd = a.includes(F.hd) ? F.hd : a[0]; dlg.close();
-      toast(`${c}건을 등록했습니다.${a.length > 1 ? ` 작업일은 ${dName(a[0])}부터 ${dName(a[a.length - 1])}까지입니다.` : ''}`); if (tab === 'hw') viewHaz();
+      await DB.update(Object.fromEntries(rows.map(v => ['hazards/' + DB.key(), hazRow(v)]))); seq++; mark(false); F.hd = a.includes(F.hd) ? F.hd : a[0]; dlg.close();
+      toast(`${admin && new Set(rows.map(v => v.site)).size === 1 ? site(rows[0].site).name + ' ' : ''}${c}건을 등록했습니다.${a.length > 1 ? ` 작업일은 ${dName(a[0])}부터 ${dName(a[a.length - 1])}까지입니다.` : ` 작업일은 ${dName(a[0])}입니다.`}`); if (tab === 'hw') viewHaz();
     });
   }
   const PLAN_ACT = {
@@ -1361,7 +1371,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 21;   // sw.js 의 CACHE 번호와 같게
+  const VER = 22;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [
