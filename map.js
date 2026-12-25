@@ -5,6 +5,7 @@
   const COLOR = { 7: '#1E78D2', 8: '#D9600A', 9: '#CF2E2E', I: '#7B1FA2' };
   const LABEL = { 9: [870, 834], 8: [1104, 802], 7: [1202, 954], I: [1142, 356], I2: [1130, 1310], I3: [1850, 560] };   // 인프라는 넓어서 이름표 세 곳
   let seq = 0;
+  const mid = k => [LABEL[k][0], LABEL[k][1] - 42];   // 자리를 안 찍은 자재를 묶어 보일 곳: 현장 이름표 바로 위
 
   function box(k) {
     const v = VIEW[k] || FULL;
@@ -99,4 +100,5 @@
     new ResizeObserver(draw).observe(svg);
     return { focus(k) { v = box(k); draw(); }, setPins(p) { pins = p; draw(); } };
   };
+  MapView.mid = mid;
 })();

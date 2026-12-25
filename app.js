@@ -642,17 +642,23 @@
       (o[key] = o[key] || { key, site: i.site, x: c && c[0], y: c && c[1], place: i.place, a: [] }).a.push(i);
     }
     spots = Object.values(g); lost = Object.values(no).filter(s => !g[s.key]);
-    map.setPins(spots.map(s => ({ ...s, n: s.a.length, label: `${site(s.site).name} ${s.place} 자재 ${s.a.length}종` })));
+    /* 전체: 항공 위치도에 자리가 없는 자재도 빠지지 않게 현장마다 핀 하나로 묶음 */
+    if (F.map === 'all' && !placing) for (const k of CFG.order) {
+      const l = Object.values(no).filter(s => s.site === k); if (!l.length) continue;
+      const [x, y] = MapView.mid(k), a = l.flatMap(s => s.a);
+      spots.push({ key: 'auto|' + k, auto: true, site: k, x, y, place: `자재 ${a.length}종 (위치 ${l.length}곳)`, a });
+    }
+    map.setPins(spots.map(s => ({ ...s, n: s.a.length, label: `${site(s.site).name} ${s.place}${s.auto ? '' : ` 자재 ${s.a.length}종`}` })));
     const n = spots.findIndex(s => s.key === spotKey);
     n >= 0 ? showSpot(n) : spotList();
   }
   /* 핀을 고르지 않았을 때: 위치마다 물품과 수량 */
   function spotList() {
-    const goods = s => s.a.map(i => `${i.name} ${free(i)}${i.unit}`).join(', ');
-    const mine = F.map !== 'all' && canEdit({ site: F.map }) ? lost : [];
+    const goods = s => s.a.slice(0, s.auto ? 5 : 99).map(i => `${i.name} ${free(i)}${i.unit}`).join(', ') + (s.auto && s.a.length > 5 ? ` 외 ${s.a.length - 5}종` : '');
+    const rest = F.map !== 'all' ? lost : [];
     put($('#spot'), html`${spots.length ? html`<h3>위치별 물품·수량</h3><ul class="spots">${spots.map((s, n) => html`<li><button data-spot="${n}">${chip(s.site)} <b>${s.place}</b><span>${goods(s)}</span></button></li>`)}</ul>`
       : html`<p class="empty">${F.map === 'all' ? '' : site(F.map).name + ' '}자재 중 이 화면에 표시된 것이 없습니다. ‘위치도에 자재 등록’을 누르고 자리를 누르면 핀이 생깁니다.</p>`}
-      ${mine.length > 0 && html`<h3>아직 표시하지 않은 위치</h3><ul class="spots">${mine.map(s => html`<li class="lost"><div><b>${s.place}</b><span>${goods(s)}</span></div><button class="btn sm" data-act="spotMove" data-id="${s.key}">위치 지정</button></li>`)}</ul>`}`);
+      ${rest.length > 0 && html`<h3>아직 표시하지 않은 위치</h3><ul class="spots">${rest.map(s => html`<li class="lost"><div><b>${s.place}</b><span>${goods(s)}</span></div>${canEdit(s) && html`<button class="btn sm" data-act="spotMove" data-id="${s.key}">위치 지정</button>`}</li>`)}</ul>`}`);
   }
   function spotForm(sp) {
     const old = !!sp.place, st = sp.site || spotSite();
@@ -685,7 +691,7 @@
   }
   function showSpot(n) {
     const s = spots[n]; if (!s) return; spotKey = s.key;
-    put($('#spot'), html`<h3>${chip(s.site)} ${s.place}</h3><ul class="items slim">${s.a.map(row)}</ul><div class="ac left"><button class="btn" data-act="spots">위치 목록으로</button>${canEdit(s) && html`<button class="btn" data-act="spotMove" data-id="${s.key}">위치 옮기기</button>`}</div>`);
+    put($('#spot'), html`<h3>${chip(s.site)} ${s.place}</h3>${s.auto && html`<p class="hint">항공 위치도에 자리를 표시하지 않은 자재입니다. 핀은 현장 가운데에 있습니다.</p>`}<ul class="items slim">${s.a.map(row)}</ul><div class="ac left"><button class="btn" data-act="spots">위치 목록으로</button>${s.auto ? html`<button class="btn" data-focus="${s.site}">${site(s.site).name} 위치도 보기</button>` : canEdit(s) && html`<button class="btn" data-act="spotMove" data-id="${s.key}">위치 옮기기</button>`}</div>`);
   }
 
   /* ===== 대여 ===== */
@@ -1011,7 +1017,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 17;   // sw.js 의 CACHE 번호와 같게
+  const VER = 18;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [
