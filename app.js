@@ -93,7 +93,7 @@
   dlg.addEventListener('close', () => { if (!dlg.open) dlg.innerHTML = ''; });
 
   /* ===== 로그인 · 가입 ===== */
-  const head = html`<header class="lhead"><img src="icon-192.png" alt="" width="56" height="56"><div><h1>시티오씨엘 현장 공조</h1><p>7·8·9단지와 인프라 현장의 자재를 함께 봅니다</p></div></header>`;
+  const head = html`<header class="lhead"><picture><source media="(min-width: 900px)" srcset="logo-w.png"><img src="logo.png" alt="IPARK현대산업개발" width="822" height="88"></picture><div><h1>시티오씨엘 현장 공조</h1><p>7·8·9단지와 인프라 현장의 자재를 함께 봅니다</p></div><span class="slog"><img src="slogan-w.png" alt="IPARK 삶을 바꾸는 비전" width="724" height="72"></span></header>`;
 
   function viewLogin() {
     put(app, html`<main class="gate">${head}
@@ -310,10 +310,11 @@
 
   function shell() {
     put(app, html`
-      <header class="top"><img src="icon-192.png" alt="" width="32" height="32"><h1>시티오씨엘 현장 공조</h1><span class="who">${chip(me.site)} ${me.name}</span><button class="btn sosb" data-tab="sos">SOS<span id="sosn"></span></button></header>
+      <header class="top"><img src="logo.png" alt="IPARK현대산업개발" width="822" height="88"><h1>시티오씨엘 현장 공조</h1><span class="who">${chip(me.site)} ${me.name}</span><button class="btn sosb" data-tab="sos">SOS<span id="sosn"></span></button></header>
       <nav id="nav" aria-label="메뉴"></nav>
       <div id="bars"></div>
-      <main id="main" tabindex="-1"></main>`);
+      <main id="main" tabindex="-1"></main>
+      <footer class="ft"><img src="slogan.png" alt="IPARK 삶을 바꾸는 비전" width="724" height="72"><span>시티오씨엘 7·8·9단지·인프라 현장 공조</span><a href="privacy.html">개인정보 안내</a></footer>`);
     draw(true);
   }
   function render() { if ($('#main')) draw(false); }
@@ -324,8 +325,8 @@
     if (!TABS().some(t => t[0] === tab)) { tab = 'dash'; fresh = true; }
     const n = counts(), rest = TABS().filter(([k]) => !FOOT.includes(k)), sum = rest.reduce((s, [k]) => s + (n[k] || 0), 0);
     const focusNav = document.activeElement && document.activeElement.closest('#nav');
-    put($('#nav'), html`<img class="logo" src="icon-192.png" alt="">${TABS().map(([k, t]) => html`<button data-tab="${k}" class="${!FOOT.includes(k) && 'sub2'}" ${tab === k ? new Raw('aria-current="page"') : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${t}${n[k] ? html`<b class="cnt" aria-label="처리할 일 ${n[k]}건">${n[k]}</b>` : ''}</button>`)}
-      <button class="all" data-act="menu" ${!FOOT.includes(tab) && new Raw('aria-current="true"')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON.menu}"/></svg>전체${sum > 0 && html`<b class="cnt" aria-label="처리할 일 ${sum}건">${sum}</b>`}</button><div class="foot">${chip(me.site)}<span>${me.name}</span></div>`);
+    put($('#nav'), html`${TABS().map(([k, t]) => html`<button data-tab="${k}" class="${!FOOT.includes(k) && 'sub2'}" ${tab === k ? new Raw('aria-current="page"') : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${t}${n[k] ? html`<b class="cnt" aria-label="처리할 일 ${n[k]}건">${n[k]}</b>` : ''}</button>`)}
+      <button class="all" data-act="menu" ${!FOOT.includes(tab) && new Raw('aria-current="true"')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON.menu}"/></svg>전체${sum > 0 && html`<b class="cnt" aria-label="처리할 일 ${sum}건">${sum}</b>`}</button>`);
     put($('#sosn'), n.sos > 0 && html`<b class="cnt" aria-label="회신할 요청 ${n.sos}건">${n.sos}</b>`);
     if (focusNav) $('#nav [aria-current]').focus();
     drawBars();
@@ -934,11 +935,11 @@
   let dmap = null;
   function viewDash() {
     const d = today();
-    put($('#main'), html`<div class="mhead dhead"><h2><em>${me.name}님,</em> 오늘도 안전하게 일해요! <small>${dName(d)}</small></h2>${viewPick()}</div>
-      <section class="box" id="dTodo"></section>
-      <div class="dgrid"><section class="box" id="dCal"></section><section class="box" id="dLoan"></section>
-        <section class="box"><div class="bh"><h3>현장 위치도</h3><small>핀을 누르면 그 현장 고위험작업</small></div><div id="dMap"></div><div class="strip" id="dStrip"></div></section>
-        <section class="box" id="dHaz"></section></div>
+    put($('#main'), html`<div class="mhead dhead"><h2>오늘의 현장 현황 <small>${dName(d)}</small></h2>${viewPick()}</div>
+      <div class="now4" id="dNow" role="group" aria-label="현장별 현황"></div>
+      <div class="dgrid"><div class="dcol"><section class="box" id="dTodo"></section><section class="box" id="dHaz"></section><section class="box" id="dLoan"></section></div><div class="dcol">
+        <section class="box"><div class="bh"><h3>현장 위치도</h3><small>핀을 누르면 그 현장 고위험작업</small></div><div id="dMap"></div></section>
+        <section class="box" id="dCal"></section></div></div>
       <section class="box" id="dWx"></section>`);
     dmap = MapView($('#dMap'), { focus: 'all', still: true, onPin: i => { F.view = CFG.order[i]; F.hd = today(); goTab('hw'); } });
     drawDash();
@@ -951,7 +952,7 @@
     const t = todo(), c = f => t.filter(f).length, od = loanList().filter(l => late(l) && (l.from === mySite() || l.to === mySite())).length;
     const jobs = [[sosTodo().length, 'SOS 지원 요청 회신', 'sos', 1], [c(l => l.status === 'req'), '승인할 대여 요청', 'loans'], [c(l => l.status === 'ok'), '건넨 뒤 대여 완료 처리', 'loans'], [c(l => l.status === 'ret'), '회수 확인', 'loans'], [od, '반납 기한 경과', 'loans', 1],
       ...(admin || mgr ? [[pending().filter(canOk).length, '가입 승인', 'admin'], [editList().filter(e => !e.ok).length, '정보 수정 확인', 'admin']] : [])].filter(j => j[0]);
-    put($('#dTodo'), html`<h3>할 일</h3>${jobs.length ? html`<ul class="jobs">${jobs.map(([n, x, to, hot]) => html`<li><button data-tab="${to}"><i class="${hot && 'hot'}"></i>${x} <b>${n}건</b></button></li>`)}</ul>` : html`<p class="hint">지금 처리할 일이 없습니다.</p>`}`);
+    put($('#dTodo'), html`<h3>할 일</h3>${jobs.length ? html`<ul class="jobs">${jobs.map(([n, x, to, hot]) => html`<li><button data-tab="${to}" class="${hot && 'hot'}">${x} <b>${n}건</b></button></li>`)}</ul>` : html`<p class="hint">지금 처리할 일이 없습니다.</p>`}`);
     /* 이번 달 일정 */
     const next = upcoming(5), n0 = next[0], D = e => { const n = Math.round((dt(e.on) - dt(d)) / 864e5); return n ? 'D-' + n : '오늘'; };
     put($('#dCal'), html`<div class="bh"><h3>${+d.slice(5, 7)}월 공통 스케줄</h3>${allBtn('sched', '달력')}</div><div class="cal2"><div>
@@ -966,8 +967,8 @@
     /* 지도 위 핀 숫자 = 오늘 고위험작업 */
     const all = list(hazOf(d));
     dmap.setPins(CFG.order.map(k => { const [x, y] = MapView.mid(k), n = all.filter(h => h.site === k).length; return { x, y, n: n || '', site: k, label: `${site(k).name} 오늘 고위험작업 ${n}건` }; }));
-    const out = loanList().filter(l => isOut(l) && (inV(l.from) || inV(l.to))), lt = out.filter(late).length;
-    put($('#dStrip'), html`${[['오늘 고위험', haz.length, 'hw'], ['대여 중', out.length, 'loans'], ['반납 기한 경과', lt, 'loans', lt]].map(([x, n, to, hot]) => html`<button class="${hot && 'hot'}" data-tab="${to}"><small>${x}</small><b>${n}</b> 건</button>`)}`);
+    const out = loanList().filter(isOut), stuff = list(items);
+    put($('#dNow'), html`${CFG.order.map(k => html`<button data-act="nowV" data-id="${k}" aria-pressed="${F.view === k}">${chip(k)}<strong>${wait_ ? '–' : all.filter(h => h.site === k).length}<small>건</small></strong><em>오늘 고위험작업</em><small>자재 ${stuff.filter(i => i.site === k).length}종 · 대여 중 ${out.filter(l => l.from === k).length}건</small></button>`)}`);
     drawWx();
   }
   function drawHazBox(haz, wait_) {
@@ -982,7 +983,7 @@
     const mn = Math.min(...n.map(x => x.f)), mx = Math.max(...n.map(x => x.f)), tm = a.filter(x => x.day === plus(today(), 1) && x.h >= 5 && x.h <= 18);
     const tip = [hot && (hi.f >= 33 ? '체감온도 33도 이상 예보: 2시간마다 20분 이상 휴식' : '체감온도 31도 이상 예보: 물·그늘·휴식 준비'), cold && '한랭질환 예방: 따뜻한 옷·물·장소 준비', wd.w >= WIND && `${wd.h}시 평균풍속 ${wd.w.toFixed(0)} m/s 예보: 양중·고소작업 전 현장 풍속계로 순간풍속 확인`].filter(Boolean);
     put($('#dWx'), html`<div class="wx"><div class="wx1"><small>지금 날씨 · 인천 미추홀구</small><strong>${head.slice(0, 2).join(', ') || n[0].s || '예보'}</strong><dl><div><dd>${R(n[0].t)}°</dd><dt>지금 기온</dt></div><div><dd>${R(hot ? hi.f : lo.f)}°</dd><dt>${hot ? '체감 최고' : '체감 최저'}</dt></div><div><dd>${R(wd.w)}</dd><dt>m/s 최대 풍속</dt></div></dl></div>
-      <div class="wx2"><p><b>체감온도 · 시간별</b><small>앞으로 12시간</small></p><ol class="bars12">${n.map(x => html`<li><b>${R(x.f)}</b><i style="height:${Math.round(14 + (mx - mn ? (hot ? x.f - mn : mx - x.f) / (mx - mn) : 0) * 56)}px"></i><small>${x.h}시</small></li>`)}</ol></div></div>
+      <div class="wx2"><p><b>체감온도 · 시간별</b><small>앞으로 12시간</small></p><ol class="bars12">${n.map(x => html`<li class="${x === (hot ? hi : lo) && 'pk'}"><b>${R(x.f)}</b><i style="height:${Math.round(14 + (mx - mn ? (hot ? x.f - mn : mx - x.f) / (mx - mn) : 0) * 56)}px"></i><small>${x.h}시</small></li>`)}</ol></div></div>
       ${tip.length > 0 && html`<ul class="tips">${tip.map(x => html`<li>⚠ ${x}</li>`)}</ul>`}
       ${tm.length > 0 && html`<p class="tmr"><b>내일</b> ${tm[Math.floor(tm.length / 2)].s} · 최저 ${R(Math.min(...tm.map(x => x.t)))}° 최고 ${R(Math.max(...tm.map(x => x.t)))}° · 최대 풍속 ${R(Math.max(...tm.map(x => x.w)))} m/s${tm.some(x => x.r > 0) && ' · 비나 눈 예보'}</p>`}
       <p class="hint src">참고용 예보이며 공식 특보가 아닙니다. 풍속은 평균풍속입니다. 자료: MET Norway</p>`);
@@ -1111,6 +1112,7 @@
   }
   const PLAN_ACT = {
     menu: () => openDlg(html`<div class="how"><h2>전체 메뉴</h2><div class="menu">${TABS().map(([k, t]) => html`<button type="button" data-go="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${t}${counts()[k] ? html`<b class="cnt">${counts()[k]}</b>` : ''}</button>`)}</div><button type="button" class="btn" data-close>닫기</button></div>`),
+    nowV: k => { F.view = F.view === k ? 'all' : k; keep(viewDash); },
     dayGo: d => { F.day = d; F.mon = d.slice(0, 7); goTab('sched'); }, day: d => { F.day = d; keep(viewSched); if (innerWidth < 768) $('#dayBox').scrollIntoView({ block: 'nearest' }); },
     mon: n => { if (n === '0') { F.day = today(); F.mon = F.day.slice(0, 7); } else { const x = dt(F.mon + '-01'); x.setMonth(x.getMonth() + +n); F.mon = x.toLocaleDateString('sv-SE').slice(0, 7); F.day = F.mon === today().slice(0, 7) ? today() : F.mon + '-01'; } keep(viewSched); },
     evAdd: d => evForm(null, d), evEdit: id => evForm(id),
@@ -1265,7 +1267,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 19;   // sw.js 의 CACHE 번호와 같게
+  const VER = 20;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [
