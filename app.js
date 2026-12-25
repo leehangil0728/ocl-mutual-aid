@@ -302,10 +302,15 @@
 
   /* ===== 큰 틀 ===== */
   const TABS = () => [['dash', '대시보드'], ['sched', '스케줄'], ['hw', '고위험'], ['map', '위치도'], ['items', '자재'], ['loans', '대여'], ['ledger', '대장'], ['sos', 'SOS'], ...(admin || mgr ? [['admin', '승인']] : []), ['me', '내 정보']];
+  /* 큰 묶음 하나: 이름은 GROUP 만 고치면 모든 화면에서 바뀜 */
+  const GROUP = '자재관리', INNER = ['map', 'items', 'loans', 'ledger'];
+  const inner = k => INNER.includes(k);
+  const MAIN = () => TABS().filter(([k]) => k === 'map' || !inner(k)).map(([k, t]) => k === 'map' ? ['map', GROUP] : [k, t]);   // 묶음을 누르면 위치도부터
   const FOOT = ['dash', 'sched', 'hw', 'map'];   // 휴대폰 아래 메뉴. 나머지는 '전체'에
   const ICON = {
     dash: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', sched: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', hw: 'M12 4l9 16H3zM12 10v4M12 17v.2', menu: 'M4 7h16M4 12h16M4 17h16',
     items: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', map: 'M12 21s7-6.5 7-12a7 7 0 1 0-14 0c0 5.500 7 12 7 12zM12 11.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
+    group: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
     ledger: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4', sos: 'M6 18v-5a6 6 0 1 1 12 0v5zM4 21h16M12 2v2M4 5l1.500 1.500M20 5l-1.500 1.500',
     loans: 'M4 8h14l-4-4M20 16H6l4 4', admin: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-7 7-7M14 17l3 3 5-6', me: 'M12 12a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9zM3.500 21c.5-4.500 4-7 8.500-7s8 2.500 8.500 7' };
 
@@ -313,6 +318,7 @@
     put(app, html`
       <header class="top"><img src="logo.png" alt="IPARK현대산업개발" width="822" height="88"><h1>시티오씨엘 현장 공조</h1><span class="who">${chip(me.site)} ${me.name}</span><button class="btn sosb" data-tab="sos">SOS<span id="sosn"></span></button></header>
       <nav id="nav" aria-label="메뉴"></nav>
+      <nav id="sub" aria-label="${GROUP}"></nav>
       <div id="bars"></div>
       <main id="main" tabindex="-1"></main>
       <footer class="ft"><img src="slogan.png" alt="IPARK 삶을 바꾸는 비전" width="724" height="72"><span>시티오씨엘 7·8·9단지 · 용현학익1블럭부지조성공사 공조</span><a href="privacy.html">개인정보 안내</a></footer>`);
@@ -324,12 +330,13 @@
   const counts = () => ({ loans: todo().length, sos: sosTodo().length, admin: pending().filter(canOk).length + editList().filter(e => !e.ok).length });
   function draw(fresh) {
     if (!TABS().some(t => t[0] === tab)) { tab = 'dash'; fresh = true; }
-    const n = counts(), rest = TABS().filter(([k]) => !FOOT.includes(k)), sum = rest.reduce((s, [k]) => s + (n[k] || 0), 0);
-    const focusNav = document.activeElement && document.activeElement.closest('#nav');
-    put($('#nav'), html`${TABS().map(([k, t]) => html`<button data-tab="${k}" class="${!FOOT.includes(k) && 'sub2'}" ${tab === k ? new Raw('aria-current="page"') : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${t}${n[k] ? html`<b class="cnt" aria-label="처리할 일 ${n[k]}건">${n[k]}</b>` : ''}</button>`)}
-      <button class="all" data-act="menu" ${!FOOT.includes(tab) && new Raw('aria-current="true"')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON.menu}"/></svg>전체${sum > 0 && html`<b class="cnt" aria-label="처리할 일 ${sum}건">${sum}</b>`}</button>`);
+    const n = counts(), big = inner(tab) ? 'map' : tab, num = k => k === 'map' ? INNER.reduce((s, x) => s + (n[x] || 0), 0) : n[k] || 0, rest = MAIN().filter(([k]) => !FOOT.includes(k)), sum = rest.reduce((s, [k]) => s + (n[k] || 0), 0);
+    const focusNav = document.activeElement && document.activeElement.closest('#nav, #sub');
+    put($('#nav'), html`${MAIN().map(([k, t]) => html`<button data-tab="${k}" class="${!FOOT.includes(k) && 'sub2'}" ${big === k ? new Raw(`aria-current="${k === 'map' ? 'true' : 'page'}"`) : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k === 'map' ? 'group' : k]}"/></svg>${t}${num(k) ? html`<b class="cnt" aria-label="처리할 일 ${num(k)}건">${num(k)}</b>` : ''}</button>`)}
+      <button class="all" data-act="menu" ${!FOOT.includes(big) && new Raw('aria-current="true"')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON.menu}"/></svg>전체${sum > 0 && html`<b class="cnt" aria-label="처리할 일 ${sum}건">${sum}</b>`}</button>`);
     put($('#sosn'), n.sos > 0 && html`<b class="cnt" aria-label="회신할 요청 ${n.sos}건">${n.sos}</b>`);
-    if (focusNav) $('#nav [aria-current]').focus();
+    put($('#sub'), inner(tab) && TABS().filter(([k]) => inner(k)).map(([k, t]) => html`<button data-tab="${k}" ${tab === k ? new Raw('aria-current="page"') : ''}>${t}${n[k] ? html`<b class="cnt" aria-label="처리할 일 ${n[k]}건">${n[k]}</b>` : ''}</button>`));
+    if (focusNav) $(`#${focusNav.id === 'sub' && inner(tab) ? 'sub' : 'nav'} [aria-current]`).focus();
     drawBars();
     if (tab === 'dash') (fresh || !$('#dMap')) ? viewDash() : keep(drawDash);
     else if (tab === 'sched') keep(viewSched);
@@ -711,31 +718,42 @@
   function borrow(id) {
     const i = id ? { ...items[id], id } : null;
     const others = CFG.order.filter(k => k !== mySite());
+    const visit = k => html`<div class="visit" data-for="${k}"><select aria-label="${site(k).name} 요청의 방문할 단지">${CFG.order.map(o => html`<option value="${o}" ${o === k && new Raw('selected')}>${site(o).name}</option>`)}</select><input maxlength="80" required aria-label="${site(k).name} 요청의 방문할 위치" value="${i && i.place}" placeholder="예: 2번 게이트"><span>위치 방문</span></div>`;
     openDlg(html`<form id="f"><h2>대여 요청</h2>
       ${i ? html`<p>${chip(i.site)} <b>${i.name}</b><br><span class="hint">대여 가능 수량 ${avail(i)}${i.unit} · ${i.place}</span></p>` : html`
-      <fieldset><legend>어느 현장에 요청할까요?</legend><div class="pick">${others.map(k => html`<label class="s${k}"><input type="radio" name="from" value="${k}" required><span>${nameW(k)}</span></label>`)}</div></fieldset>
+      <fieldset><legend>어느 현장에 요청할까요? <small>여러 곳을 고를 수 있습니다</small></legend><div class="pick">${others.map(k => html`<label class="s${k}"><input type="checkbox" name="from" value="${k}"><span>${nameW(k)}</span></label>`)}</div><p class="hint" id="many" role="status"></p></fieldset>
       <label>필요한 자재<input name="name" maxlength="60" required></label>`}
       <div class="two"><label>수량<input name="qty" type="number" inputmode="numeric" min="1" max="${i ? avail(i) : 99999}" step="1" required></label>
       ${i ? html`<div class="unit">${i.unit}</div>` : unitField(UNITS[0], 'name="unit" required')}</div>
       <label class="check"><input type="checkbox" name="urgent" value="1"><span><b>긴급</b> <small>대상 현장에 가입된 모든 관리자에게 긴급 알림이 일괄 발송됩니다</small></span></label>
       <div class="two dates"><label>대여 일시<input name="start" type="datetime-local" value="${today()}T${new Date().toTimeString().slice(0, 5)}" required></label>
       <label>반납 예정일<input name="due" type="date" min="${today()}" required></label></div>
-      <fieldset><legend>방문 위치</legend><div class="visit"><select name="vs" aria-label="방문할 단지">${CFG.order.map(k => html`<option value="${k}" ${k === (i ? i.site : others[0]) && new Raw('selected')}>${site(k).name}</option>`)}</select><input name="vp" maxlength="80" required aria-label="방문할 위치" value="${i && i.place}" placeholder="예: 2번 게이트"><span>위치 방문</span></div></fieldset>
+      <fieldset><legend>방문 위치</legend><div id="vis">${i ? visit(i.site) : html`<p class="hint">요청할 현장을 먼저 고르세요.</p>`}</div></fieldset>
       <label>요청 사유<input name="memo" maxlength="200" required placeholder="예: 우천 대비 배수 작업"></label>
       <p class="err" role="alert"></p>
       <div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main">요청 보내기</button></div></form>`);
-    const bf = $('#f'); bf.querySelectorAll('[name=from]').forEach(r => { r.onchange = () => { bf.vs.value = r.value; }; });
+    const bf = $('#f'), vis = $('#vis'), picked = () => i ? [i.site] : [...bf.querySelectorAll('[name=from]:checked')].map(c => c.value), row = k => vis.querySelector(`[data-for="${k}"]`);
+    /* 고른 현장마다 방문 위치 한 줄. 이미 적은 줄은 그대로 둠 */
+    if (!i) bf.querySelectorAll('[name=from]').forEach(c => { c.onchange = () => {
+      const a = picked(); $('#many').textContent = a.length > 1 ? `${a.length}개 현장에 같은 수량을 각각 요청합니다. 필요한 만큼 구했으면 나머지는 ‘요청 취소’를 눌러 주세요.` : '';
+      vis.querySelectorAll('.visit').forEach(v => { if (!a.includes(v.dataset.for)) v.remove(); });
+      if (!a.length) return put(vis, html`<p class="hint">요청할 현장을 먼저 고르세요.</p>`);
+      vis.querySelectorAll('.hint').forEach(p => p.remove());
+      a.forEach((k, n) => { if (!row(k)) { const t = document.createElement('template'); t.innerHTML = esc(visit(k)); vis.insertBefore(t.content, vis.children[n] || null); } });
+    }; });
     onSubmit(bf, async d => {
-      need(); if (!d.vp.trim() || !d.memo.trim()) throw say('방문 위치와 요청 사유를 적어 주세요.');
+      need(); const to = picked(); if (!to.length) throw say('요청할 현장을 한 곳 이상 골라 주세요.');
+      const at = k => row(k).querySelector('input').value.trim(); if (!d.memo.trim() || to.some(k => !at(k))) throw say('방문 위치와 요청 사유를 적어 주세요.');
       if (d.due < d.start.slice(0, 10)) throw say('반납 예정일이 대여일보다 빠릅니다.');
-      const k = DB.key(), l = { start: d.start.slice(0, 16), due: d.due, from: i ? i.site : d.from, to: mySite(), by: authUser.uid, byName: me.name, name: i ? i.name : d.name.trim(), unit: i ? i.unit : d.unit.trim(), qty: +d.qty, urgent: !!d.urgent, status: 'req', at: DB.now() };
+      const l = { start: d.start.slice(0, 16), due: d.due, to: mySite(), by: authUser.uid, byName: me.name, name: i ? i.name : d.name.trim(), unit: i ? i.unit : d.unit.trim(), qty: +d.qty, urgent: !!d.urgent, status: 'req', at: DB.now() };
       if (id) l.itemId = id;
       if (me.phone) l.byPhone = me.phone;
       if (me.title) l.byTitle = me.title;
-      l.visit = `${site(d.vs).name} ${d.vp.trim()} 위치 방문`; l.memo = d.memo.trim();
-      await DB.update({ ['loans/' + k]: l });
-      DB.ping('loan', k).catch(() => {});
-      dlg.close(); toast(`${site(l.from).name}에 요청을 보냈습니다.`); F.loan = 'open'; goTab('loans');
+      l.memo = d.memo.trim();
+      const all = to.map(k => [DB.key(), { ...l, from: k, visit: `${site(row(k).querySelector('select').value).name} ${at(k)} 위치 방문` }]);   // 현장마다 요청 한 건씩, 한꺼번에 저장
+      await DB.update(Object.fromEntries(all.map(([k, v]) => ['loans/' + k, v])));
+      all.forEach(([k]) => DB.ping('loan', k).catch(() => {}));
+      dlg.close(); toast(`${to.map(k => site(k).name).join(', ')}에 요청을 보냈습니다.`); F.loan = 'open'; goTab('loans');
     });
   }
   const LOSS = '미회수';
@@ -1273,7 +1291,7 @@
     });
   }
   const PLAN_ACT = {
-    menu: () => openDlg(html`<div class="how"><h2>전체 메뉴</h2><div class="menu">${TABS().map(([k, t]) => html`<button type="button" data-go="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${t}${counts()[k] ? html`<b class="cnt">${counts()[k]}</b>` : ''}</button>`)}</div><button type="button" class="btn" data-close>닫기</button></div>`),
+    menu: () => openDlg(html`<div class="how"><h2>전체 메뉴</h2>${[[GROUP, TABS().filter(([k]) => inner(k))], ['', TABS().filter(([k]) => !inner(k))]].map(([h, a]) => html`${h && html`<h3>${h}</h3>`}<div class="menu ${h && 'm4'}">${a.map(([k, t]) => html`<button type="button" data-go="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${t}${counts()[k] ? html`<b class="cnt">${counts()[k]}</b>` : ''}</button>`)}</div>`)}<button type="button" class="btn" data-close>닫기</button></div>`),
     nowV: k => { F.view = F.view === k ? 'all' : k; keep(viewDash); },
     dayGo: d => { F.day = d; F.mon = d.slice(0, 7); goTab('sched'); }, day: d => { F.day = d; keep(viewSched); if (innerWidth < 768) $('#dayBox').scrollIntoView({ block: 'nearest' }); },
     mon: n => { if (n === '0') { F.day = today(); F.mon = F.day.slice(0, 7); } else { const x = dt(F.mon + '-01'); x.setMonth(x.getMonth() + +n); F.mon = x.toLocaleDateString('sv-SE').slice(0, 7); F.day = F.mon === today().slice(0, 7) ? today() : F.mon + '-01'; } keep(viewSched); },
@@ -1429,7 +1447,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 25;   // sw.js 의 CACHE 번호와 같게
+  const VER = 26;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [

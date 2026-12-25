@@ -250,6 +250,12 @@ h4 { margin: 8px 0 0; font-size: 15px; }
   .gate { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); max-width: none; min-height: 100vh; padding: 0; } .gate > * { grid-column: 2; align-self: center; justify-self: center; width: min(440px, calc(100% - 48px)); margin: 48px 0; }
   .gate > .lhead { grid-area: 1 / 1; position: sticky; top: 0; align-self: start; width: 100%; height: 100vh; margin: 0; padding: 56px; grid-template-rows: auto 1fr auto; background: var(--ink); color: #fff; } .lhead img { height: 24px; } .lhead .slog { display: block; } .lhead .slog img { height: 20px; } .lhead div { align-self: center; padding-left: 20px; border-color: #fff; border-width: 2px; } .lhead h1 { font-size: 40px; } .lhead p { margin-top: 8px; font-size: 17px; color: #d0d0ce; }
 }
+/* 자재관리 안의 네 화면 */
+#sub { display: flex; background: var(--bg); border-bottom: 1px solid var(--line); } #sub:empty { display: none; }
+#sub button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 3px 4px 0; border: 0; border-bottom: 3px solid transparent; background: none; font-size: 15px; font-weight: 600; color: var(--sub); white-space: nowrap; }
+#sub [aria-current] { color: var(--acctx); border-bottom-color: var(--hot); font-weight: 700; } #sub :focus-visible { outline-offset: -3px; } #sub .cnt { position: static; }
+#vis { display: grid; gap: 8px; } .menu.m4 { grid-template-columns: repeat(4, 1fr); } .menu + h3, .how .menu + .menu { margin-top: 12px; }
+@media (min-width: 768px) { #sub { gap: 4px; padding-inline: max(24px, calc((100% - 1264px) / 2)); } #sub button { flex: none; padding: 3px 12px 0; } #sub button:first-child { margin-left: -12px; } }
 /* 긴 현장 이름: 좁은 곳에서는 두 줄 */
 .chip { white-space: normal; word-break: keep-all; max-width: 100%; } .rows .chip, .now4 .chip { max-width: 124px; flex: none; } .pick span, .seg button { word-break: keep-all; text-align: center; } .pick span { padding: 4px 8px; line-height: 1.3; } .pick .sI { grid-column: span 2; } .vpick { max-width: 100%; } .vpick select { min-width: 0; }
 @media (max-width: 767px) { .seg:has([data-site=I], [data-focus=I], [data-led=I]) { flex-wrap: wrap; } .seg :is([data-site=I], [data-focus=I], [data-led=I]) { flex: 1 0 100%; border-left: 0; border-top: 1px solid var(--line); } }
@@ -266,7 +272,7 @@ h4 { margin: 8px 0 0; font-size: 15px; }
 @media (min-width: 768px) { .hf { grid-template-columns: repeat(4, minmax(0, 1fr)); } .hf .w { grid-column: span 2; } }
 @media print {
   @page { size: A4; margin: 12mm; }
-  body { background: #fff; font-size: 12px; } .top, #nav, .ft, #bars, #toast, .mhead, .seg, .filter, .hbtn, .hlist { display: none !important; } body { padding: 0; }
+  body { background: #fff; font-size: 12px; } .top, #nav, #sub, .ft, #bars, #toast, .mhead, .seg, .filter, .hbtn, .hlist { display: none !important; } body { padding: 0; }
   @page wide { size: A4 landscape; margin: 10mm; } .prt { display: block; page: wide; } .prt h1 { font-size: 20px; text-align: center; } .prt > p { text-align: right; margin: 4px 0 8px; } .prt table { width: 100%; border-collapse: collapse; } .prt th, .prt td { padding: 4px 5px; border: 1px solid #333; font-size: 10px; text-align: left; vertical-align: top; } .prt th { background: #eee; } .prt tr { break-inside: avoid; } #main { padding: 0; max-width: none; display: block; }
   .ptitle { display: block; text-align: center; margin-bottom: 12px; } .ptitle h1 { font-size: 20px; }
   .led { display: table; font-size: 11px; border: 0; border-radius: 0; } .led thead { display: table-header-group; position: static; clip-path: none; } .led tbody { display: table-row-group; } .led tr { display: table-row; break-inside: avoid; }
