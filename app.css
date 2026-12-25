@@ -254,6 +254,7 @@ h4 { margin: 8px 0 0; font-size: 15px; }
 .chip { white-space: normal; word-break: keep-all; max-width: 100%; } .rows .chip, .now4 .chip { max-width: 124px; flex: none; } .pick span, .seg button { word-break: keep-all; text-align: center; } .pick span { padding: 4px 8px; line-height: 1.3; } .pick .sI { grid-column: span 2; } .vpick { max-width: 100%; } .vpick select { min-width: 0; }
 @media (max-width: 767px) { .seg:has([data-site=I], [data-focus=I], [data-led=I]) { flex-wrap: wrap; } .seg :is([data-site=I], [data-focus=I], [data-led=I]) { flex: 1 0 100%; border-left: 0; border-top: 1px solid var(--line); } }
 .now4 button { grid-template-rows: 1fr auto auto auto; } .now4 .chip { align-self: start; } @media (min-width: 1200px) { .now4 .chip { max-width: 100%; } }
+.help li:has(> .sI) { grid-template-columns: 1fr; gap: 2px; } .help .chip { justify-self: start; }
 /* 공휴일 */
 .hn { color: #c62828; font-weight: 700; } .cal .hn { font-size: 10px; line-height: 1.2; letter-spacing: -.04em; } .cal button.hol b { color: #c62828 !important; } .mini tr button.hol { color: #c62828; } .mini tr button.now.hol { color: #fff; }
 @media (min-width: 768px) { .cal .hn { font-size: 12px; } }
