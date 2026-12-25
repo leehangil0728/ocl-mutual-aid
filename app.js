@@ -975,8 +975,8 @@
     /* 지도에는 오늘 고위험작업이 있는 자리만. 겹치는 핀은 하나로 묶고, 자리를 안 찍은 작업은 현장 이름표 위에 묶음 */
     const all = list(hazOf(d));
     dpins = []; const gap = 'all I'.includes(F.view) ? 45 : 15;
-    haz.forEach(h => { const auto = h.x == null, [x, y] = auto ? MapView.mid(h.site) : [h.x, h.y], p = dpins.find(q => q.site === h.site && q.auto === auto && Math.hypot(q.x - x, q.y - y) < gap); p ? p.a.push(h.name) : dpins.push({ x, y, auto, site: h.site, a: [h.name] }); });
-    dmap.focus(F.view); dmap.setPins(dpins.map(p => ({ ...p, n: p.a.length, label: `${site(p.site).name} 오늘 고위험작업 ${p.a.length}건: ${p.a.join(', ')}` })));
+    haz.forEach(h => (h.x == null ? ['all'] : zoneOf(h)).forEach(o => { const [x, y] = midOf(o, h.site), p = dpins.find(q => q.site === h.site && Math.hypot(q.x - x, q.y - y) < gap); p ? p.a.add(h) : dpins.push({ x, y, site: h.site, a: new Set([h]) }); }));
+    dmap.focus(F.view); dmap.setPins(dpins.map(p => ({ ...p, n: p.a.size, label: `${site(p.site).name} 오늘 고위험작업 ${p.a.size}건: ${[...p.a].map(h => h.name).join(', ')}` })), haz.flatMap(areasOf));
     $('#dMapT').textContent = wait_ ? '' : dpins.length ? '오늘 고위험작업 · 핀을 누르면 위치와 작업' : '오늘 표시할 고위험작업이 없습니다';
     const out = loanList().filter(isOut), stuff = list(items);
     put($('#dNow'), html`${CFG.order.map(k => html`<button data-act="nowV" data-id="${k}" aria-pressed="${F.view === k}">${chip(k)}<strong>${wait_ ? '–' : all.filter(h => h.site === k).length}<small>건</small></strong><em>오늘 고위험작업</em><small>자재 ${stuff.filter(i => i.site === k).length}종 · 대여 중 ${out.filter(l => l.from === k).length}건</small></button>`)}`);
@@ -1062,7 +1062,7 @@
   }
   function hazForm(id, st, kept) {
     const src = id && Object.values(hz).map(x => (x.v || {})[id]).find(Boolean); if (id && !src) return;
-    const h = src || { type: '굴착', time: TIMES[0], date: F.hd || today(), ...kept, site: st || hazSite() }; let xy = h.x == null ? null : [h.x, h.y], touched = !!xy; const all = Object.values(hz).flatMap(x => list(x.v)).filter(x => x.site === h.site);
+    const h = src || { type: '굴착', time: TIMES[0], date: F.hd || today(), ...kept, site: st || hazSite() }; let z = zoneOf(h), touched = z.length > 0; const all = Object.values(hz).flatMap(x => list(x.v)).filter(x => x.site === h.site);
     const dl = k => html`<datalist id="l_${k}">${[...new Set(all.map(x => x[k]).filter(Boolean))].map(v => html`<option value="${v}">`)}</datalist>`;
     openDlg(html`<form id="f"><h2>${id ? '고위험작업 수정' : '고위험작업 등록'}</h2>
       ${admin && !id ? html`<label>현장<select id="fs">${CFG.order.map(k => html`<option value="${k}" ${k === h.site && new Raw('selected')}>${site(k).name}</option>`)}</select></label>` : html`<p>${chip(h.site)}</p>`}
@@ -1070,7 +1070,7 @@
       <div class="two"><label>구분<select name="type">${Object.keys(HT).map(t => html`<option ${t === h.type && new Raw('selected')}>${t}</option>`)}</select></label><label>인원<input name="people" type="number" inputmode="numeric" min="1" max="999" step="1" value="${h.people}" required placeholder="명"></label></div>
       <label>작업명<input name="name" value="${h.name}" maxlength="60" required list="l_name" placeholder="예: 흙막이 설치"></label>
       <label>작업 위치<input name="place" value="${h.place}" maxlength="100" required list="l_place" placeholder="예: 901동, 902동"></label>
-      <div class="lb">지도에서 작업 위치 누르기</div><div id="pick"></div><p class="hint" id="pickt"></p>
+      <div class="lb">지도에 작업 위치 표시</div><div id="pick"></div><p class="hint" id="pickt"></p>
       <label>협력업체<input name="co" value="${h.co}" maxlength="40" required list="l_co"></label>
       <div class="peo"><label>작업지휘자<input name="lead" value="${h.lead}" maxlength="20" list="l_lead"></label><label>점검자<input name="check" value="${h.check}" maxlength="20" list="l_check"></label><label>안전감시단<input name="watch" value="${h.watch}" maxlength="40" list="l_watch"></label></div>
       <label>사용 장비<input name="equip" value="${h.equip}" maxlength="60" list="l_equip" placeholder="예: 굴착기 0.6㎥"></label>
@@ -1079,29 +1079,56 @@
       <label>감소대책<textarea name="plan" rows="3" maxlength="500" required>${h.plan}</textarea></label>
       <button type="button" class="btn" id="ex">구분에 맞는 예시 넣기</button><p class="hint">예시는 참고용입니다. 현장 위험성평가 내용에 맞게 고쳐 주세요.</p>${formEnd(id)}</form>`);
     const f = $('#f'); bindDel(f, 'hazards/' + id);
-    const show = pickHaz($('#pick'), $('#pickt'), h.site, () => xy, p => { xy = p; touched = true; });
-    f.place.onchange = () => { const p = !touched && all.find(x => x.x != null && x.place === f.place.value.trim()); if (p) { xy = [p.x, p.y]; show(); } };   // 전에 표시한 곳과 이름이 같으면 자리도 따라옴
+    const show = pickHaz($('#pick'), $('#pickt'), h.site, () => z, p => { z = p; touched = true; });
+    f.place.onchange = () => { const p = !touched && all.find(x => x.x != null && x.place === f.place.value.trim()); if (p) { z = zoneOf(p); show(); } };   // 전에 표시한 곳과 이름이 같으면 자리도 따라옴
     if ($('#fs')) $('#fs').onchange = e => { hazForm(null, e.target.value, Object.fromEntries(new FormData(f))); $('#fs').focus(); };
     const ex = $('#ex'), can = () => { ex.disabled = !HT[f.type.value][2]; }; f.type.onchange = can; can();
     ex.onclick = () => { const t = HT[f.type.value]; [['risk', t[2]], ['plan', t[3]]].forEach(([k, v]) => { if (!f[k].value.includes(v)) f[k].value = (f[k].value.trim() ? f[k].value.trim() + '\n' : '') + v; f[k].value = f[k].value.slice(0, 500); }); };
     onSubmit(f, async d => {
-      need(); const v = hazRow({ ...d, site: h.site, x: xy && xy[0], y: xy && xy[1] }), er = hazBad(v); if (er) throw say(er);
+      need(); const v = hazRow({ ...d, site: h.site, ...zoneSave(z, h.site) }), er = hazBad(v); if (er) throw say(er);
       await DB.update({ ['hazards/' + (id || DB.key())]: v }); F.hd = d.date; dlg.close(); toast('저장했습니다.'); if (tab === 'hw') viewHaz();
     });
   }
-  /* 고위험작업 자리 고르기: 항공 위치도를 누르면 핀이 옮겨짐 */
+  /* 작업 위치 = 표시한 것들의 목록. 점 [x,y], 드래그한 구간 [x1,y1,x2,y2], 'all'=현장 전체
+     저장: x,y는 대표 자리, zone은 전체 목록("x,y;x1,y1,x2,y2"). 점 하나뿐이면 zone 없이 x,y만 */
+  const ZMAX = 20;
+  const zoneOf = h => h.zone === 'all' ? ['all'] : h.zone ? h.zone.split(';').map(s => s.split(',').map(Number)).filter(a => (a.length === 2 || a.length === 4) && a.every(n => n > 0)) : h.x == null ? [] : [[h.x, h.y]];
+  const midOf = (o, k) => o === 'all' ? MapView.mid(k) : o.length === 2 ? o : [(o[0] + o[2]) / 2, (o[1] + o[3]) / 2];
+  const areasOf = h => zoneOf(h).filter(o => o.length !== 2).map(a => ({ a, site: h.site }));
+  function zoneSave(z, k) {
+    if (!z.length) return { x: null, y: null, zone: null };
+    const [x, y] = midOf(z[0], k).map(Math.round); return { x, y, zone: z.length === 1 && z[0].length === 2 ? null : z.join(';') };
+  }
+  const zoneText = z => { const p = z.filter(o => o.length === 2).length, b = z.length - p; return z[0] === 'all' ? '현장 전체' : [p && `점 ${p}곳`, b && `구간 ${b}곳`].filter(Boolean).join(', '); };
+  /* 고위험작업 자리 고르기. set이 없으면 보기만 */
   function pickHaz(el, msg, k, get, set) {
-    const m = MapView(el, { focus: k, onPick: set && ((x, y) => { set([Math.min(2050, Math.max(430, x)), Math.min(1498, Math.max(40, y))]); show(); }) });
-    const show = () => { const p = get(); m.setPins(p ? [{ x: p[0], y: p[1], site: k }] : []); msg.textContent = !set ? '화면을 끌어서 움직이고, + 로 확대할 수 있습니다.' : p ? '위치를 표시했습니다. 다시 누르면 옮겨집니다.' : '작업하는 자리를 누르면 핀이 생깁니다. 끌어서 움직이고, + 로 확대합니다.'; };
+    let mode = 'dot'; const X = n => Math.min(2050, Math.max(430, n)), Y = n => Math.min(1498, Math.max(40, n));
+    const add = o => { const z = get().filter(x => x !== 'all'); if (z.length >= ZMAX) return toast(`한 작업에 ${ZMAX}곳까지 표시할 수 있습니다. 넓으면 ‘구간 드래그’를 써 주세요.`, true); set([...z, o]); show(); };
+    const m = MapView(el, { focus: k, onPick: set && ((x, y) => { if (mode === 'dot') add([X(x), Y(y)]); }),
+      onBox: (a, b, c, d) => { const o = [X(Math.min(a, c)), Y(Math.min(b, d)), X(Math.max(a, c)), Y(Math.max(b, d))]; if (o[2] - o[0] > 3 && o[3] - o[1] > 3) add(o); } });
+    const bar = set && document.createElement('div'), foot = set && document.createElement('div');
+    if (set) {
+      bar.className = 'zbar'; foot.className = 'zfoot'; el.before(bar); msg.after(foot);
+      bar.onclick = e => { const b = e.target.closest('[data-z]'); if (!b) return; if (b.dataset.z === 'all') set(get()[0] === 'all' ? [] : ['all']); else { mode = b.dataset.z; m.boxing(mode === 'box'); if (get()[0] === 'all') set([]); } show(); bar.querySelector(`[data-z=${b.dataset.z}]`).focus(); };
+      foot.onclick = e => { const b = e.target.closest('[data-u]'); if (b) { set(b.dataset.u === 'one' ? get().slice(0, -1) : []); show(); } };
+    }
+    const show = () => {
+      const z = get(), all = z[0] === 'all';
+      m.setPins(z.filter(o => o.length === 2).map(o => ({ x: o[0], y: o[1], site: k })), z.filter(o => o.length !== 2).map(a => ({ a, site: k })));
+      if (!set) { msg.textContent = `${zoneText(z)} 표시. 화면을 끌어서 움직이고, + 로 확대할 수 있습니다.`; return; }
+      put(bar, html`<div class="seg" role="group" aria-label="표시 방법">${[['dot', '점 찍기'], ['box', '구간 드래그'], ['all', '현장 전체']].map(([i, n]) => html`<button type="button" data-z="${i}" aria-pressed="${i === 'all' ? all : !all && mode === i}">${n}</button>`)}</div>`);
+      put(foot, z.length && !all ? html`<b>${zoneText(z)} 표시</b><button type="button" class="btn sm" data-u="one">마지막 지우기</button><button type="button" class="btn sm" data-u="all">모두 지우기</button>` : '');
+      msg.textContent = all ? '현장 전체를 작업 구간으로 표시했습니다. 다시 누르면 지워집니다.' : mode === 'box' ? '작업 구간의 한쪽 모서리에서 반대쪽 모서리까지 끌어 주세요. 여러 구간을 표시할 수 있습니다.' : '작업하는 자리를 모두 눌러 주세요. 끌면 지도가 움직이고, + 로 확대합니다.';
+    };
     show(); return show;
   }
   /* 한 작업의 위치. 우리 현장 작업이면 여기서 바로 표시하거나 옮김 */
   function hazMap(id) {
-    const h = Object.values(hz).map(x => (x.v || {})[id]).find(Boolean); if (!h) return; const own = canEdit(h); let xy = h.x == null ? null : [h.x, h.y];
+    const h = Object.values(hz).map(x => (x.v || {})[id]).find(Boolean); if (!h) return; const own = canEdit(h); let z = zoneOf(h);
     openDlg(html`<form id="f"><h2>작업 위치</h2><p>${chip(h.site)} <b>${h.name}</b><br><span class="hint">${dName(h.date)} · ${h.place}</span></p><div id="pick"></div><p class="hint" id="pickt"></p>
       <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button>${own && html`<button type="submit" class="btn main">위치 저장</button>`}</div></form>`);
-    pickHaz($('#pick'), $('#pickt'), h.site, () => xy, own && (p => { xy = p; }));
-    onSubmit($('#f'), async () => { need(); if (!own) return; if (!xy) throw say('지도에서 작업하는 자리를 눌러 주세요.'); await DB.update({ ['hazards/' + id]: hazRow({ ...h, x: xy[0], y: xy[1] }) }); dlg.close(); toast('작업 위치를 저장했습니다.'); });
+    pickHaz($('#pick'), $('#pickt'), h.site, () => z, own && (p => { z = p; }));
+    onSubmit($('#f'), async () => { need(); if (!own) return; if (!z.length) throw say('지도에 작업하는 자리나 구간을 표시해 주세요.'); await DB.update({ ['hazards/' + id]: hazRow({ ...h, ...zoneSave(z, h.site) }) }); dlg.close(); toast('작업 위치를 저장했습니다.'); });
   }
   /* 대시보드 핀: 그 현장의 오늘 작업을 크게 볼 수 있는 지도와 번호 목록 */
   function hazSpots(k) {
@@ -1110,10 +1137,11 @@
       <ul class="rows">${a.map((h, i) => html`<li><button type="button" data-hsee="${h.id}"><b class="no">${h.x == null ? '–' : i + 1}</b><span><b>${h.name}</b><small>${h.place} · ${h.co} · ${h.people}명</small>${h.x == null && html`<small>지도에 위치를 표시하지 않았습니다</small>`}</span><em>${h.time}</em></button></li>`)}</ul>
       <button type="button" class="btn" data-close>닫기</button></div>`);
     const go = id => { dlg.close(); PLAN_ACT.hazSee(id); };
-    if (on.length) MapView($('#pick'), { focus: k, pins: on.map((h, i) => ({ x: h.x, y: h.y, n: i + 1, site: k, label: `${i + 1}. ${h.name} (${h.place})` })), onPin: i => go(on[i].id) });
+    const pin = on.flatMap((h, i) => zoneOf(h).map(o => { const [x, y] = midOf(o, k); return { x, y, n: i + 1, site: k, id: h.id, label: `${i + 1}. ${h.name} (${h.place})` }; }));
+    if (on.length) MapView($('#pick'), { focus: k, pins: pin, areas: on.flatMap(areasOf), onPin: i => go(pin[i].id) });
     dlg.querySelectorAll('[data-hsee]').forEach(b => { b.onclick = () => go(b.dataset.hsee); });
   }
-  const hazRow = d => ({ site: d.site, date: d.date, type: d.type, time: d.time, people: +d.people, x: d.x == null ? null : d.x, y: d.y == null ? null : d.y, ...Object.fromEntries(Object.keys(HMAX).map(k => [k, String(d[k] || '').trim() || null])), by: authUser.uid, byName: me.name, at: DB.now() });
+  const hazRow = d => ({ site: d.site, date: d.date, type: d.type, time: d.time, people: +d.people, x: d.x == null ? null : d.x, y: d.y == null ? null : d.y, zone: d.zone || null, ...Object.fromEntries(Object.keys(HMAX).map(k => [k, String(d[k] || '').trim() || null])), by: authUser.uid, byName: me.name, at: DB.now() });
   const hazBad = v => { const k = Object.keys(HMAX).find(x => (v[x] || '').length > HMAX[x]);
     return k ? `${HH[HK.indexOf(k)]}이(가) 너무 깁니다. ${HMAX[k]}자까지입니다.` : !v.name ? '작업명을 적어 주세요.' : !v.place ? '작업 위치를 적어 주세요.' : !v.co ? '협력업체를 적어 주세요.' : !(Number.isInteger(v.people) && v.people >= 1 && v.people <= 999) ? '인원은 1~999 사이 숫자로 적어 주세요.' : !v.risk ? '유해위험요인을 적어 주세요.' : !v.plan ? '감소대책을 적어 주세요.' : ''; };
   /* 다른 날 등록한 우리 현장 작업을 골라 그대로 가져옴 */
@@ -1401,7 +1429,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 24;   // sw.js 의 CACHE 번호와 같게
+  const VER = 25;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [
