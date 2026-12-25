@@ -37,7 +37,7 @@
   const F = { site: 'all', cat: '', q: '', loan: 'open', map: 'all', led: '', ledM: '', ledQ: '' };
 
   const mySite = () => me.site;
-  const canEdit = i => i.site === mySite();   // 관리자도 자기 현장 자재만
+  const canEdit = i => admin || i.site === mySite();   // 총괄 관리자는 모든 현장(서버 규칙도 같음)
   const loanList = () => list(loans).sort((a, b) => b.at - a.at);
   const todo = () => loanList().filter(l => l.from === mySite() && (l.status === 'req' || l.status === 'ret' || late(l)) || l.to === mySite() && l.status === 'lent' && late(l));
   const pending = () => list(users).filter(u => u.status === 'pending');
@@ -49,6 +49,10 @@
     <label class="t2">직책 직접 입력<input name="title2" maxlength="30" value="${TITLES.includes(v) ? '' : v}" placeholder="예: 공사담당"></label>`;
   const bindTitle = f => { const set = () => { const e = !f.title.value; f.title2.closest('label').hidden = !e; f.title2.required = e; }; f.title.onchange = set; set(); };
   const readTitle = d => d.title || d.title2.trim();
+
+  /* 단위: 고르거나 직접 입력. 실제 값은 항상 뒤쪽 입력칸에 있음 */
+  const UNITS = ['EA', '박스'];
+  const unitField = (v, attr) => { const own = !UNITS.includes(v); return html`<label>단위<select data-unit aria-label="단위">${UNITS.map(u => html`<option ${u === v && new Raw('selected')}>${u}</option>`)}<option value="" ${own && new Raw('selected')}>직접 입력</option></select><input ${new Raw(attr)} value="${v}" maxlength="10" placeholder="예: 포" aria-label="단위 직접 입력" ${!own && new Raw('hidden')}></label>`; };
 
   /* ===== 공통 동작 ===== */
   let toastT;
@@ -81,6 +85,7 @@
 
   function openDlg(h) { put(dlg, h); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
+  dlg.addEventListener('change', e => { if (!e.target.matches('[data-unit]')) return; const i = e.target.nextElementSibling; i.value = e.target.value; i.hidden = !!i.value; if (!i.hidden) i.focus(); });
   /* 닫힘 신호는 늦게 올 수 있어, 그사이 새 창이 열렸으면 지우지 않음 */
   dlg.addEventListener('close', () => { if (!dlg.open) dlg.innerHTML = ''; });
 
@@ -341,7 +346,7 @@
   /* ===== 자재 ===== */
   function viewItems() {
     put($('#main'), html`
-      <div class="mhead"><h2>자재 현황</h2><button class="btn main" data-act="add">${site(mySite()).name} 자재 등록</button></div>
+      <div class="mhead"><h2>자재 현황</h2><button class="btn main" data-act="add">${admin ? '' : site(mySite()).name + ' '}자재 등록</button></div>
       <div class="filter">
         <div class="seg" role="group" aria-label="현장">${['all', ...CFG.order].map(k => html`<button data-site="${k}" aria-pressed="${F.site === k}">${k === 'all' ? '전체' : site(k).name}</button>`)}</div>
         <input id="q" type="search" placeholder="자재 이름이나 위치로 찾기" aria-label="자재 찾기" value="${F.q}">
@@ -373,7 +378,7 @@
       <div class="nm"><b>${i.name}</b><span class="sub">${chip(i.site)} ${i.cat}</span></div>
       <div class="qt ${f <= 0 ? 'zero' : ''}"><b>${f}</b><span>/ ${i.qty}${i.unit}</span>${i.lent > 0 && html`<small>대여 중 ${i.lent}</small>`}</div>
       <div class="pl">${i.place}${i.x || i.px != null ? html` <button class="link" data-act="where" data-id="${i.id}">지도</button>` : ''}${i.memo && html`<small>${i.memo}</small>`}<small>${when(i.at)} ${i.byName}</small>${using(i.id)}</div>
-      <div class="ac">${i.site !== mySite() ? html`<button class="btn main sm" data-act="borrow" data-id="${i.id}" ${f <= 0 && new Raw('disabled')}>${f > 0 ? '대여 요청' : '잔여 수량 없음'}</button>` : ''}
+      <div class="ac ${canEdit(i) && i.site !== mySite() && 'w3'}">${i.site !== mySite() ? html`<button class="btn main sm" data-act="borrow" data-id="${i.id}" ${f <= 0 && new Raw('disabled')}>${f > 0 ? '대여 요청' : '잔여 수량 없음'}</button>` : ''}
         ${canEdit(i) && html`<button class="btn main sm" data-act="move" data-id="${i.id}">반입·반출</button><button class="btn sm" data-act="edit" data-id="${i.id}">수정</button>`}</div></li>`;
   }
   function drawItems() {
@@ -383,21 +388,21 @@
   }
   /* 수량이 바뀔 때는 항상 대장 기록을 같이 씀. 규칙이 둘 중 하나만 쓰는 것을 막음 */
   const at = (id, v) => Object.fromEntries(Object.entries(v).map(([k, x]) => [`items/${id}/${k}`, x]));
-  function entry(id, name, unit, d, why, note) {
+  function entry(st, id, name, unit, d, why, note) {
     const k = DB.key(), e = { at: DB.now(), itemId: id, name, unit, d, why, byName: me.name };
     if (note) e.note = note;
-    return { [`items/${id}/lg`]: k, [`log/${mySite()}/${k}`]: e };
+    return { [`items/${id}/lg`]: k, [`log/${st}/${k}`]: e };
   }
   /* 같은 보관 위치에 이미 찍어 둔 자리가 있으면 물려받음. x·y=항공 위치도, px·py=현장 전경사진(가로·세로 0~1000) */
-  function coords(place, own) {
-    const pal = list(items).filter(x => x.site === mySite() && x.place === place), o = {};
+  function coords(st, place, own) {
+    const pal = list(items).filter(x => x.site === st && x.place === place), o = {};
     for (const [a, b] of [['x', 'y'], ['px', 'py']]) { const s = own && own[a] != null ? own : pal.find(x => x[a] != null) || {}; o[a] = s[a] == null ? null : s[a]; o[b] = s[b] == null ? null : s[b]; }
     return o;
   }
   function fresh(v) {
-    if (list(items).some(x => x.site === mySite() && x.name === v.name && x.place === v.place)) throw say(`‘${v.place}’에 ${v.name}이(가) 이미 있습니다. 그 자재의 ‘반입·반출’에서 수량을 늘려 주세요.`);
+    if (list(items).some(x => x.site === v.site && x.name === v.name && x.place === v.place)) throw say(`‘${v.place}’에 ${v.name}이(가) 이미 있습니다. 그 자재의 ‘반입·반출’에서 수량을 늘려 주세요.`);
     const id = DB.key();
-    return { ...at(id, { ...v, ...coords(v.place, v), site: mySite(), lent: 0, at: DB.now(), byName: me.name }), ...entry(id, v.name, v.unit, v.qty, '자재 등록') };
+    return { ...at(id, { ...v, ...coords(v.site, v.place, v), lent: 0, at: DB.now(), byName: me.name }), ...entry(v.site, id, v.name, v.unit, v.qty, '자재 등록') };
   }
   const WHY = { in: ['구입', '본사 지원', '잔여분 반환', '수량 바로잡기', '기타'], out: ['지급', '현장 사용', '폐기', '수량 바로잡기', '기타'] };
   function moveForm(id) {
@@ -412,21 +417,20 @@
     f.querySelectorAll('[name=k]').forEach(r => { r.onchange = set; }); set();
     onSubmit(f, async d => {
       need(); const n = d.k === 'out' ? -d.q : +d.q;
-      await DB.update({ [`items/${id}/qty`]: DB.inc(n), [`items/${id}/at`]: DB.now(), [`items/${id}/byName`]: me.name, ...entry(id, items[id].name, items[id].unit, n, d.why, d.note.trim()) });
+      await DB.update({ [`items/${id}/qty`]: DB.inc(n), [`items/${id}/at`]: DB.now(), [`items/${id}/byName`]: me.name, ...entry(items[id].site, id, items[id].name, items[id].unit, n, d.why, d.note.trim()) });
       dlg.close(); toast('저장하고 대장에 적었습니다.');
     });
   }
-  function itemForm(id) {
-    const i = id ? items[id] : { site: mySite(), cat: CFG.cats[0], unit: '개' };
+  function itemForm(id, st, keep) {
+    const i = id ? items[id] : { cat: CFG.cats[0], unit: UNITS[0], ...keep, site: st || mySite() };
     if (!i) return;
     const s = i.site; let own = { x: i.x, y: i.y, px: i.px, py: i.py }, touched = false;
     openDlg(html`<form id="f"><h2>${id ? '자재 수정' : '자재 등록'}</h2>
-      <p>${chip(s)}</p>
+      ${admin && !id ? html`<label>현장<select id="fs">${CFG.order.map(k => html`<option value="${k}" ${k === s && new Raw('selected')}>${site(k).name}</option>`)}</select></label>` : html`<p>${chip(s)}</p>`}
       <label>자재 이름<input name="name" value="${i.name}" maxlength="60" required placeholder="예: 들것, 소화기 3.3kg"></label>
       <div class="two"><label>구분<select name="cat">${CFG.cats.map(c => html`<option ${c === i.cat && new Raw('selected')}>${c}</option>`)}</select></label>
-      <label>단위<input name="unit" value="${i.unit}" maxlength="10" required list="units"></label></div>
-      <datalist id="units">${['개', '대', '세트', '벌', '켤레', '박스', '포', 'm'].map(u => html`<option value="${u}">`)}</datalist>
-      ${id ? html`<p class="hint">보유 수량 ${i.qty}${i.unit} · 수량은 ‘반입·반출’에서 바꿉니다. 그래야 대장에 남습니다.</p>` : html`<label>보유 수량<input name="qty" type="number" inputmode="numeric" min="1" max="99999" step="1" required></label>`}
+      ${unitField(i.unit, 'name="unit" required')}</div>
+      ${id ? html`<p class="hint">보유 수량 ${i.qty}${i.unit} · 수량은 ‘반입·반출’에서 바꿉니다. 그래야 대장에 남습니다.</p>` : html`<label>보유 수량<input name="qty" type="number" inputmode="numeric" min="1" max="99999" step="1" value="${i.qty}" required></label>`}
       <label>보관 위치<input name="place" value="${i.place}" maxlength="80" required list="places" placeholder="예: 안전교육장 옆 비상물품 컨테이너"></label>
       <datalist id="places">${[...new Set(list(items).filter(x => x.site === s).map(x => x.place))].map(p => html`<option value="${p}">`)}</datalist>
       <div class="lb"><span id="pickh">위치도</span>에서 위치 누르기 <small>(선택)</small></div><div id="pick"></div><p class="hint" id="pickt"></p>
@@ -434,6 +438,7 @@
       <p class="err" role="alert"></p>
       <div class="btns">${id && html`<button type="button" class="btn danger" id="del">삭제</button>`}<button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main">저장</button></div></form>`);
     const f = $('#f');
+    if ($('#fs')) $('#fs').onchange = e => { itemForm(null, e.target.value, Object.fromEntries(new FormData(f))); $('#fs').focus(); };   // 적은 내용은 두고 현장만 바꿈
     let m = null, ph = null;
     photoOf(s).then(p => {
       if (!f.isConnected) return;
@@ -442,13 +447,13 @@
     });
     const show = () => { if (!m) return; const xy = pos(ph, own); m.setPins(xy ? [{ x: xy[0], y: xy[1], site: s }] : []); $('#pickt', f).textContent = xy ? '위치를 표시했습니다. 다시 누르면 옮겨집니다.' : '화면을 끌어서 움직이고, + 로 확대할 수 있습니다.'; };
     /* 이미 등록한 보관 위치를 고르면 지도 위치도 따라옴 */
-    f.place.onchange = () => { const p = coords(f.place.value.trim()); if (!touched && (p.x != null || p.px != null)) { own = p; show(); } };
+    f.place.onchange = () => { const p = coords(s, f.place.value.trim()); if (!touched && (p.x != null || p.px != null)) { own = p; show(); } };
     onSubmit(f, async d => {
       need();
       const v = { name: d.name.trim(), cat: d.cat, unit: d.unit.trim(), place: d.place.trim(), memo: d.memo.trim() || null, ...Object.fromEntries(['x', 'y', 'px', 'py'].map(k => [k, own[k] == null ? null : own[k]])) };
       if (!v.name || !v.unit || !v.place) throw say('이름·단위·보관 위치를 적어 주세요.');
       if (id) await DB.update(at(id, { ...v, at: DB.now(), byName: me.name }));
-      else await DB.update(fresh({ ...v, qty: +d.qty }));
+      else await DB.update(fresh({ ...v, site: s, qty: +d.qty }));
       dlg.close(); toast('저장했습니다.');
     });
     if (id) $('#del').onclick = async e => {
@@ -457,7 +462,7 @@
       if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '정말 삭제'; $('.err', f).textContent = '지우면 되돌릴 수 없습니다. 한 번 더 누르면 지워집니다.'; return; }
       try {
         need(); const q = items[id].qty;
-        if (q > 0) await DB.update({ [`items/${id}/qty`]: DB.inc(-q), ...entry(id, items[id].name, items[id].unit, -q, '목록에서 삭제') });
+        if (q > 0) await DB.update({ [`items/${id}/qty`]: DB.inc(-q), ...entry(items[id].site, id, items[id].name, items[id].unit, -q, '목록에서 삭제') });
         await DB.update({ ['items/' + id]: null }); dlg.close(); toast('삭제했습니다.'); } catch (x) { $('.err', f).textContent = x.say || why(x); }
     };
   }
@@ -473,17 +478,18 @@
       res(photos[k]); if (tab === 'map' && F.map === k && $('#mapbox')) viewMap();
     }, e => { console.error(e); photos[k] = null; res(null); })));
   }
+  const spotSite = () => admin && F.map !== 'all' ? F.map : mySite();   // 새 위치를 넣을 현장
   function viewMap() {
     const k = F.map, pk = k === 'all' ? mySite() : k, ph = nowPhoto(); if (k !== 'all') photoOf(k);
     put($('#main'), html`<div class="mhead"><h2>위치도</h2><button class="btn main" data-act="place">${placing ? '취소' : '위치도에 자재 등록'}</button></div>
-      ${placing && html`<p class="note" role="status">${placing === true ? `${site(mySite()).name} 자재가 있는 자리를 누르세요. 우리 현장 핀을 누르면 그 위치에 물품을 더합니다.` : `‘${placing.split('|')[1]}’의 새 자리를 누르세요.`}</p>`}
+      ${placing && html`<p class="note" role="status">${placing === true ? `${site(spotSite()).name} 자재가 있는 자리를 누르세요. ${admin ? '이미 있는' : '우리 현장'} 핀을 누르면 그 위치에 물품을 더합니다.` : `‘${placing.split('|')[1]}’의 새 자리를 누르세요.`}</p>`}
       <div class="seg" role="group" aria-label="볼 현장">${['all', ...CFG.order].map(x => html`<button data-focus="${x}" aria-pressed="${k === x}">${x === 'all' ? '전체' : site(x).name}</button>`)}</div>
       ${(k !== 'all' && photos[k] || canPhoto(pk)) && html`<div class="mbar">${k !== 'all' && photos[k] && html`<div class="seg" role="group" aria-label="배경">${[['photo', '전경사진'], ['air', '항공 위치도']].map(([x, n]) => html`<button data-act="layer" data-id="${x}" aria-pressed="${layer === x}">${n}</button>`)}</div>`}
         ${canPhoto(pk) && html`<label class="btn sm up">${site(pk).name} 전경사진 ${photos[pk] ? '교체' : '등록'}<input type="file" id="phf" accept="image/*"></label>`}</div>`}
       ${admin && noPhoto && html`<div class="note"><b>항공 위치도 사진이 아직 없습니다</b><p>‘관리자용’ 폴더의 위치도_사진.jpg를 올리면 승인된 이용자에게만 보입니다.</p><label class="btn main sm up">사진 올리기<input type="file" id="mapf" accept="image/jpeg"></label></div>`}
       <div class="mapwrap"><div><div id="mapbox"></div>${ph && html`<p class="hint">${site(k).name} 전경사진 · ${when(ph.at)} ${ph.byName} 등록</p>`}</div><section id="spot" aria-live="polite"></section></div>`);
     map = MapView($('#mapbox'), { focus: k, photo: ph, onPick: (x, y) => placing && pickSpot(unpos(ph, x, y)),
-      onPin: n => !placing ? showSpot(n) : placing !== true ? toast('핀이 없는 빈 자리를 눌러 주세요.', true) : spots[n].site === mySite() ? spotForm(spots[n]) : showSpot(n) });
+      onPin: n => !placing ? showSpot(n) : placing !== true ? toast('핀이 없는 빈 자리를 눌러 주세요.', true) : canEdit(spots[n]) ? spotForm(spots[n]) : showSpot(n) });
     if ($('#mapf')) $('#mapf').onchange = e => {
       const r = new FileReader(), f = e.target.files[0]; if (!f) return;
       if (f.size > 2e6) return toast('사진이 너무 큽니다. 2MB 이하로 올려 주세요.', true);
@@ -532,16 +538,16 @@
   /* 핀을 고르지 않았을 때: 위치마다 물품과 수량 */
   function spotList() {
     const goods = s => s.a.map(i => `${i.name} ${free(i)}${i.unit}`).join(', ');
-    const mine = F.map === mySite() ? lost : [];
+    const mine = F.map !== 'all' && canEdit({ site: F.map }) ? lost : [];
     put($('#spot'), html`${spots.length ? html`<h3>위치별 물품·수량</h3><ul class="spots">${spots.map((s, n) => html`<li><button data-spot="${n}">${chip(s.site)} <b>${s.place}</b><span>${goods(s)}</span></button></li>`)}</ul>`
       : html`<p class="empty">${F.map === 'all' ? '' : site(F.map).name + ' '}자재 중 이 화면에 표시된 것이 없습니다. ‘위치도에 자재 등록’을 누르고 자리를 누르면 핀이 생깁니다.</p>`}
       ${mine.length > 0 && html`<h3>아직 표시하지 않은 위치</h3><ul class="spots">${mine.map(s => html`<li class="lost"><div><b>${s.place}</b><span>${goods(s)}</span></div><button class="btn sm" data-act="spotMove" data-id="${s.key}">위치 지정</button></li>`)}</ul>`}`);
   }
   function spotForm(sp) {
-    const old = !!sp.place;
-    const line = () => html`<fieldset class="mat"><div class="three"><label>물품<input data-k="name" maxlength="60" required placeholder="예: 들것"></label><label>수량<input data-k="qty" type="number" inputmode="numeric" min="1" max="99999" step="1" required></label><label>단위<input data-k="unit" value="개" maxlength="10" required></label></div>
+    const old = !!sp.place, st = sp.site || spotSite();
+    const line = () => html`<fieldset class="mat"><div class="three"><label>물품<input data-k="name" maxlength="60" required placeholder="예: 들것"></label><label>수량<input data-k="qty" type="number" inputmode="numeric" min="1" max="99999" step="1" required></label>${unitField(UNITS[0], 'data-k="unit" required')}</div>
       <div class="two"><label>구분<select data-k="cat">${CFG.cats.map(c => html`<option>${c}</option>`)}</select></label><button type="button" class="btn sm rm">이 물품 빼기</button></div></fieldset>`;
-    openDlg(html`<form id="f"><h2>위치도에 자재 등록</h2><p>${chip(mySite())}</p>
+    openDlg(html`<form id="f"><h2>위치도에 자재 등록</h2><p>${chip(st)}</p>
       ${old ? html`<p><b>${sp.place}</b><br><span class="hint">지금 있는 물품: ${sp.a.map(i => `${i.name} ${free(i)}${i.unit}`).join(', ')}</span></p>` : html`<label>위치 이름<input name="place" maxlength="80" required placeholder="예: 안전교육장 옆 비상물품함"></label>`}
       <div id="mats"></div><button type="button" class="btn" id="more">물품 추가</button>
       <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main">저장</button></div></form>`);
@@ -554,21 +560,21 @@
       need();
       const place = old ? sp.place : d.place.trim(), seen = new Set(); let m = {};
       if (!place) throw say('위치 이름을 적어 주세요.');
-      if (!old && list(items).some(x => x.site === mySite() && x.place === place)) throw say('같은 이름의 위치가 이미 있습니다. 지도에서 그 핀을 눌러 더하거나, 다른 이름을 쓰세요.');
+      if (!old && list(items).some(x => x.site === st && x.place === place)) throw say('같은 이름의 위치가 이미 있습니다. 지도에서 그 핀을 눌러 더하거나, 다른 이름을 쓰세요.');
       for (const r of box.children) {
         const v = k => r.querySelector(`[data-k=${k}]`).value.trim(), name = v('name');
         if (!name || !v('unit')) throw say('물품 이름과 단위를 적어 주세요.');
         if (seen.has(name)) throw say(`${name}을(를) 두 번 적었습니다. 한 줄로 합쳐 주세요.`);
-        seen.add(name); m = { ...m, ...fresh({ name, cat: v('cat'), unit: v('unit'), qty: +v('qty'), place, ...(old ? {} : sp) }) };
+        seen.add(name); m = { ...m, ...fresh({ name, cat: v('cat'), unit: v('unit'), qty: +v('qty'), place, ...(old ? {} : sp), site: st }) };
       }
       await DB.update(m);
-      placing = false; spotKey = mySite() + '|' + place;
+      placing = false; spotKey = st + '|' + place;
       dlg.close(); viewMap(); toast('위치도에 등록했습니다.');
     });
   }
   function showSpot(n) {
     const s = spots[n]; if (!s) return; spotKey = s.key;
-    put($('#spot'), html`<h3>${chip(s.site)} ${s.place}</h3><ul class="items slim">${s.a.map(row)}</ul><div class="ac left"><button class="btn" data-act="spots">위치 목록으로</button>${s.site === mySite() && html`<button class="btn" data-act="spotMove" data-id="${s.key}">위치 옮기기</button>`}</div>`);
+    put($('#spot'), html`<h3>${chip(s.site)} ${s.place}</h3><ul class="items slim">${s.a.map(row)}</ul><div class="ac left"><button class="btn" data-act="spots">위치 목록으로</button>${canEdit(s) && html`<button class="btn" data-act="spotMove" data-id="${s.key}">위치 옮기기</button>`}</div>`);
   }
 
   /* ===== 대여 ===== */
@@ -580,7 +586,7 @@
       <fieldset><legend>어느 현장에 요청할까요?</legend><div class="pick">${others.map(k => html`<label class="s${k}"><input type="radio" name="from" value="${k}" required><span>${site(k).name}</span></label>`)}</div></fieldset>
       <label>필요한 자재<input name="name" maxlength="60" required></label>`}
       <div class="two"><label>수량<input name="qty" type="number" inputmode="numeric" min="1" max="${i ? free(i) : 99999}" step="1" required></label>
-      ${i ? html`<div class="unit">${i.unit}</div>` : html`<label>단위<input name="unit" value="개" maxlength="10" required></label>`}</div>
+      ${i ? html`<div class="unit">${i.unit}</div>` : unitField(UNITS[0], 'name="unit" required')}</div>
       <label class="check"><input type="checkbox" name="urgent" value="1"><span><b>긴급</b> <small>대상 현장에 가입된 모든 관리자에게 긴급 알림이 일괄 발송됩니다</small></span></label>
       <div class="two dates"><label>대여 일시<input name="start" type="datetime-local" value="${today()}T${new Date().toTimeString().slice(0, 5)}" required></label>
       <label>반납 예정일<input name="due" type="date" min="${today()}" required></label></div>
@@ -667,7 +673,7 @@
       <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main">확인</button></div></form>`);
     onSubmit($('#f'), async d => {
       const back = +d.q, x = {};
-      if (l.itemId) { x[`items/${l.itemId}/lent`] = DB.inc(-l.okQty); if (back < l.okQty) Object.assign(x, { [`items/${l.itemId}/qty`]: DB.inc(back - l.okQty) }, entry(l.itemId, items[l.itemId].name, l.unit, back - l.okQty, LOSS, site(l.to).name)); }
+      if (l.itemId) { x[`items/${l.itemId}/lent`] = DB.inc(-l.okQty); if (back < l.okQty) Object.assign(x, { [`items/${l.itemId}/qty`]: DB.inc(back - l.okQty) }, entry(l.from, l.itemId, items[l.itemId].name, l.unit, back - l.okQty, LOSS, site(l.to).name)); }
       await setLoan(id, { status: 'done', retQty: back, doneAt: DB.now(), doneName: me.name, doneTitle: me.title || null }, x);
       dlg.close(); toast('회수를 확인했습니다. 대장에도 적었습니다.');
     });
@@ -790,7 +796,7 @@
   const signer = () => ({ by: authUser.uid, name: me.name, title: me.title || null, at: DB.now() });
   function sosNew() {
     const miss = noChief();
-    const line = () => html`<div class="three gd"><label>물자<input data-k="name" maxlength="60" placeholder="예: 들것"></label><label>수량<input data-k="qty" type="number" inputmode="numeric" min="1" max="99999" step="1"></label><label>단위<input data-k="unit" value="개" maxlength="10"></label></div>`;
+    const line = () => html`<div class="three gd"><label>물자<input data-k="name" maxlength="60" placeholder="예: 들것"></label><label>수량<input data-k="qty" type="number" inputmode="numeric" min="1" max="99999" step="1"></label>${unitField(UNITS[0], 'data-k="unit"')}</div>`;
     openDlg(html`<form id="f"><h2>SOS 지원 요청</h2><p>${chip(mySite())}</p>
       <p class="note">사고 내용과 다친 사람 정보는 적지 마세요. 필요한 인원과 물자만 보냅니다.</p>
       ${miss.length > 0 && html`<p class="err2" role="alert">${miss.map(k => site(k).name).join(', ')}에는 지정된 관리자가 없어 알림이 가지 않습니다. 전화로도 연락해 주세요.</p>`}
@@ -878,7 +884,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 14;   // sw.js 의 CACHE 번호와 같게
+  const VER = 15;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [
@@ -934,8 +940,8 @@
   /* ===== 누름 처리 ===== */
   const ACT = {
     reload: () => location.reload(), myEdit, myPw, howInstall, howNotify: () => how('알림 켜는 방법', notifyBox()), toLoans: () => { F.loan = 'open'; goTab('loans'); }, mine: () => { F.site = mySite(); goTab('items'); },
-    add: () => itemForm(), edit: itemForm, move: moveForm, hist, place: () => { placing = !placing; spotKey = null; if (placing) F.map = mySite(); viewMap(); }, spots: () => { spotKey = null; spotList(); },
-    spotMove: id => { placing = id; F.map = mySite(); viewMap(); scrollTo(0, 0); }, layer: id => { layer = id; placing = false; viewMap(); },
+    add: () => itemForm(null, admin && F.site !== 'all' ? F.site : ''), edit: id => itemForm(id), move: moveForm, hist, place: () => { placing = !placing; spotKey = null; if (placing && !(admin && F.map !== 'all')) F.map = mySite(); viewMap(); }, spots: () => { spotKey = null; spotList(); },
+    spotMove: id => { placing = id; F.map = id.split('|')[0]; viewMap(); scrollTo(0, 0); }, layer: id => { layer = id; placing = false; viewMap(); },
     mgrOn: async id => { await DB.update({ [`managers/${users[id].site}/${id}`]: true }); DB.ping('mgr', id).catch(() => {}); toast(`${users[id].name} 님에게 ${site(users[id].site).name} 관리자 권한을 부여했습니다.`); },
     mgrOff: async id => { await DB.update({ [`managers/${users[id].site}/${id}`]: null }); toast('관리자 권한을 해제했습니다.'); }, csv, print: () => window.print(), borrow, borrowNew: () => borrow(), sosNew, sosHelp, sosEnd: id => sosEnd(id, 'end'), sosCancel: id => sosEnd(id, 'cancel'), lend, deny: id => deny(id), done,
     where: id => { spotKey = items[id].site + '|' + items[id].place; F.map = items[id].site; layer = items[id].px != null ? 'photo' : 'air'; goTab('map'); },
@@ -957,7 +963,7 @@
     if (d.spot) return showSpot(+d.spot);
     if (d.led) { F.led = d.led; F.ledM = ''; return viewLedger(); }
     if (d.loan) { F.loan = d.loan; return viewLoans(); }
-    if (d.focus) { F.map = d.focus; spotKey = null; if (d.focus !== mySite() && d.focus !== 'all') placing = false; viewMap(); return $(`[data-focus="${d.focus}"]`).focus(); }
+    if (d.focus) { F.map = d.focus; spotKey = null; if (d.focus !== 'all' && d.focus !== (typeof placing === 'string' ? placing.split('|')[0] : admin ? d.focus : mySite())) placing = false; viewMap(); return $(`[data-focus="${d.focus}"]`).focus(); }
     if (!ACT[d.act]) return;
     b.disabled = true;
     try { await ACT[d.act](d.id, b); } catch (x) { toast(x.say || why(x), true); if (!x.say) console.error(x); }
