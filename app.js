@@ -221,7 +221,7 @@
       if (old) editList().filter(e => !e.ok && !(old[e.uid] || {})[e.id]).forEach(e => alertMe('정보 수정', `${(users[e.uid] || {}).name || '이용자'} · ${editText(e)}`, e.id, 'admin'));
       render();
     }, lost));
-    const h = location.hash.slice(1); if (TABS().some(t => t[0] === h)) tab = h;
+    const h = location.hash.slice(1); if (h) history.replaceState(null, '', location.pathname); if (h.startsWith('n-') && TABS().some(t => t[0] === h.slice(2))) tab = h.slice(2);   // 첫 화면은 늘 대시보드. 알림을 눌러 연 때만(#n-화면) 그 화면으로
     shell(); pushNote(`앱 열림 · 허용 ${permNow()} · 준비 ${DB.pushReady()}`); pushAuto();
   }
 
@@ -319,7 +319,7 @@
     draw(true);
   }
   function render() { if ($('#main')) draw(false); }
-  function goTab(t) { tab = t; placing = false; if (t !== 'map') spotKey = null; history.replaceState(null, '', '#' + t); draw(true); scrollTo(0, 0); }
+  function goTab(t) { tab = t; placing = false; if (t !== 'map') spotKey = null; draw(true); scrollTo(0, 0); }
 
   const counts = () => ({ loans: todo().length, sos: sosTodo().length, admin: pending().filter(canOk).length + editList().filter(e => !e.ok).length });
   function draw(fresh) {
@@ -1371,7 +1371,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 22;   // sw.js 의 CACHE 번호와 같게
+  const VER = 23;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [

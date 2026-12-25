@@ -1,7 +1,7 @@
 :root {
   /* IPARK현대산업개발 CI: 흰 바탕 + 차콜 + 회색, 빨강(--hot)은 가는 막대와 숫자 강조에만 */
   --ink: #212121; --sub: #54565a; --mute: #a8a8aa; --line: #d0d0ce; --bg: #f4f4f4; --acc: #212121; --acctx: #212121; --accbg: #ededec; --hot: #f01428; --card: #fff; --red: #c00d20; --redbg: #fdf1f2; --focus: #0b62c4;
-  --s7: #1667b8; --s8: #b84c00; --s9: #c62828; --sI: #7b1fa2;
+  --s7: #1667b8; --s8: #008060; --s9: #c62828; --sI: #7b1fa2;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
