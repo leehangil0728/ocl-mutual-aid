@@ -33,7 +33,7 @@
   let noPhoto = false, edits = null, logs = null, offLog = null, placing = false;   // placing: true=새 위치, '현장|위치'=그 위치 옮기기
   let mgr = false, mgrs = {}, offUsers = null, photos = {}, photoWait = {}, layer = 'photo', byItem = {};
   let sos = null, offSos = null;
-  let tab = 'items', connected = true, everConnected = false;
+  let tab = 'map', connected = true, everConnected = false;
   const F = { site: 'all', cat: '', q: '', loan: 'open', map: 'all', led: '', ledM: '', ledQ: '' };
 
   const mySite = () => me.site;
@@ -307,7 +307,7 @@
   function goTab(t) { tab = t; placing = false; if (t !== 'map') spotKey = null; history.replaceState(null, '', '#' + t); draw(true); scrollTo(0, 0); }
 
   function draw(fresh) {
-    if (!TABS().some(t => t[0] === tab)) { tab = 'items'; fresh = true; }
+    if (!TABS().some(t => t[0] === tab)) { tab = 'map'; fresh = true; }
     const n = { loans: todo().length, sos: sosTodo().length, admin: pending().filter(canOk).length + editList().filter(e => !e.ok).length };
     const focusNav = document.activeElement && document.activeElement.closest('#nav');
     put($('#nav'), TABS().map(([k, t]) => html`<button data-tab="${k}" ${tab === k ? new Raw('aria-current="page"') : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${t}${n[k] ? html`<b class="cnt" aria-label="처리할 일 ${n[k]}건">${n[k]}</b>` : ''}</button>`));
@@ -878,7 +878,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 13;   // sw.js 의 CACHE 번호와 같게
+  const VER = 14;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [
@@ -946,7 +946,7 @@
     edBack: async k => { const [u, i] = k.split('/'), e = edits[u][i]; await DB.update({ [`users/${u}/phone`]: e.phone0 || null, [`users/${u}/title`]: e.title0 || null, [`edits/${k}/ok`]: 'back' }); toast('바꾸기 전으로 되돌렸습니다.'); },
     ok: id => setUser(id, 'approved', '승인했습니다.'), reject: id => setUser(id, 'rejected', '거절했습니다.'), block: id => setUser(id, 'blocked', '이용을 중지했습니다.'),
     erase: async (id, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '정말 삭제'; return; } await DB.update({ ['users/' + id]: null, ['edits/' + id]: null, [`managers/${users[id].site}/${id}`]: null }); toast('이용자 정보를 지웠습니다.'); },
-    notify: () => pushGo('ask'), logout: () => { tab = 'items'; history.replaceState(null, '', location.pathname); return DB.logout(); },
+    notify: () => pushGo('ask'), logout: () => { tab = 'map'; history.replaceState(null, '', location.pathname); return DB.logout(); },
     install: async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; viewMe(); },
   };
   app.addEventListener('click', async e => {
