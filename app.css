@@ -71,7 +71,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; } legend { font-weigh
 .item { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 16px; } .item + .item, .users li + li { border-top: 1px solid var(--line); }
 .item .nm b { font-size: 17px; } .sub { display: block; font-size: 14px; color: var(--sub); }
 .qt { text-align: right; white-space: nowrap; } .qt b { font-size: 24px; line-height: 1.2; } .qt span { color: var(--sub); font-size: 15px; } .qt small { display: block; } .qt.zero b { color: var(--red); }
-.pl { font-size: 15px; } .pl small { display: block; }
+.pl { font-size: 15px; } .pl small { display: block; } .item.lentin { background: #f2f7fc; } .pl small.late { color: var(--red); font-weight: 700; }
 .ac { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; } .ac:empty { display: none; }
 .item .ac { align-self: end; } .ihead { display: none; }
 .users li { display: grid; gap: 8px; padding: 12px 16px; } .users .ac { justify-content: flex-start; } .users select { width: auto; min-height: 44px; margin: 0; } .users .dim .nm { opacity: .75; }
@@ -81,7 +81,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; } legend { font-weigh
 .loan { display: grid; gap: 8px; padding: 16px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
 .loan.urgent { border: 2px solid var(--red); background: var(--redbg); }
 .lh { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .lt b { font-size: 18px; } .ld { font-size: 15px; } .loan .ac { justify-content: flex-start; }
-.st { margin-left: auto; font-size: 14px; font-weight: 700; } .st.req, .st.ret { color: #9a4b00; } .st.lent { color: var(--s7); } .st.no { color: var(--red); } .st.done, .st.cancel { color: var(--sub); }
+.st { margin-left: auto; font-size: 14px; font-weight: 700; } .st.req, .st.ok, .st.ret { color: #9a4b00; } .st.lent { color: var(--s7); } .st.no { color: var(--red); } .st.done, .st.cancel { color: var(--sub); }
 .ug { order: -1; background: var(--red); color: #fff; font-size: 13px; font-weight: 700; line-height: 22px; padding: 0 8px; border-radius: 4px; }
 
 /* 위치도 */
