@@ -21,6 +21,7 @@
     const id = 'mv' + (++seq), g = window.GEO;
     const ph = opt.photo, all = ph ? { x: 0, y: 0, w: 1000, h: 1000 * ph.h / ph.w } : FULL;
     let v = ph ? { ...all } : box(opt.focus || 'all'), pins = opt.pins || [];
+    const still = opt.still;   // 대시보드: 움직이지 않는 지도. 화면을 넘길 때 걸리지 않게 함
     el.classList.add('map');
     el.innerHTML = (ph ? `<svg role="group" aria-label="현장 전경사진" style="aspect-ratio:${ph.w}/${ph.h}"><image href="${ph.img}" width="${all.w}" height="${all.h}" preserveAspectRatio="none"/><g class="mv-top"></g></svg>` : `
       <svg role="group" aria-label="7·8·9단지와 인프라 부지 위치도">
@@ -32,8 +33,8 @@
         <path d="${g.I}" fill="none" stroke="${COLOR.I}" stroke-width="3" vector-effect="non-scaling-stroke"/>
         ${[7, 8, 9].map(k => `<path d="${g[k]}" fill="${COLOR[k]}" fill-opacity=".22" stroke="${COLOR[k]}" stroke-width="3" vector-effect="non-scaling-stroke"/>`).join('')}
         <g class="mv-top"></g>
-      </svg>`) + `
-      <div class="mv-zoom"><button type="button" data-z=".67" aria-label="확대">+</button><button type="button" data-z="1.5" aria-label="축소">−</button></div>`;
+      </svg>`) + (still ? '' : `
+      <div class="mv-zoom"><button type="button" data-z=".67" aria-label="확대">+</button><button type="button" data-z="1.5" aria-label="축소">−</button></div>`);
     const svg = el.querySelector('svg'), top = el.querySelector('.mv-top');
 
     function clamp() {
@@ -64,6 +65,17 @@
       v = { x: cx - (cx - v.x) * f, y: cy - (cy - v.y) * f, w, h: v.h * f };
       draw();
     }
+    svg.addEventListener('keydown', e => {
+      const p = e.target.closest('.mv-pin');
+      if (p && opt.onPin && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); opt.onPin(+p.dataset.i); }
+    });
+    new ResizeObserver(draw).observe(svg);
+    const api = { focus(k) { v = box(k); draw(); }, setPins(p) { pins = p; draw(); } };
+    if (still) {
+      svg.style.touchAction = 'auto'; svg.style.cursor = 'default';
+      svg.addEventListener('click', e => { const p = e.target.closest('.mv-pin'); if (p && opt.onPin) opt.onPin(+p.dataset.i); });
+      return api;
+    }
     const P = new Map(); let moved = 0, gap = 0, hit = null;
     svg.addEventListener('pointerdown', e => {
       if (!P.size) { moved = 0; hit = e.target.closest('.mv-pin'); }
@@ -90,15 +102,10 @@
     };
     svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
     svg.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.2 : .83, ...toMap(e)); }, { passive: false });
-    svg.addEventListener('keydown', e => {
-      const p = e.target.closest('.mv-pin');
-      if (p && opt.onPin && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); opt.onPin(+p.dataset.i); }
-    });
     el.querySelector('.mv-zoom').addEventListener('click', e => {
       const z = e.target.dataset.z; if (z) zoom(+z, v.x + v.w / 2, v.y + v.h / 2);
     });
-    new ResizeObserver(draw).observe(svg);
-    return { focus(k) { v = box(k); draw(); }, setPins(p) { pins = p; draw(); } };
+    return api;
   };
   MapView.mid = mid;
 })();
