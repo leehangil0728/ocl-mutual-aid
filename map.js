@@ -15,13 +15,13 @@
   }
 
   /* opt: photo{img,w,h}가 있으면 현장 전경사진(가로 1000 기준 좌표), 없으면 항공 위치도
-     focus(처음 볼 현장), pins[{x,y,n,site,label}], areas[{a:'all'|[x1,y1,x2,y2], site}], onPin(i), onPick(x,y)
-     onBox(x1,y1,x2,y2): api.boxing(true)일 때 한 손가락으로 끌면 구간을 그림. 두 손가락은 그대로 확대 */
+     focus(처음 볼 현장), hide(이름표를 뺄 현장: 자리를 찍을 때 가리지 않게), pins[{x,y,n,site,label}], onPin(i), onPick(x,y)
+     areas[{a, site, c}]: a = 'all' | [x1,y1,x2,y2](옛 네모) | [x,y,x,y,x,y,…](점을 이은 모양). c면 찍는 중이라 모서리 점도 보임 */
   window.MapView = function (el, opt) {
     if (!opt.photo && MapView.load) MapView.load();   // 배경 사진은 승인된 사람만 DB에서 받음
     const id = 'mv' + (++seq), g = window.GEO;
     const ph = opt.photo, all = ph ? { x: 0, y: 0, w: 1000, h: 1000 * ph.h / ph.w } : FULL;
-    let v = ph ? { ...all } : box(opt.focus || 'all'), pins = opt.pins || [], areas = opt.areas || [], boxing = false, draft = null;
+    let v = ph ? { ...all } : box(opt.focus || 'all'), pins = opt.pins || [], areas = opt.areas || [];
     const still = opt.still;   // 대시보드: 움직이지 않는 지도. 화면을 넘길 때 걸리지 않게 함
     el.classList.add('map');
     el.innerHTML = (ph ? `<svg role="group" aria-label="현장 전경사진" style="aspect-ratio:${ph.w}/${ph.h}"><image href="${ph.img}" width="${all.w}" height="${all.h}" preserveAspectRatio="none"/><g class="mv-top"></g></svg>` : `
@@ -46,14 +46,15 @@
     function draw() {
       clamp();
       svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
-      if (zone) zone.innerHTML = [...areas, ...(draft ? [{ a: draft }] : [])].map(({ a, site }) => {
+      if (zone) zone.innerHTML = areas.map(({ a, site, c }) => {
         const s = 'fill="#FFC400" fill-opacity=".34" fill-rule="evenodd" stroke="#FFC400" stroke-width="3" vector-effect="non-scaling-stroke"';
+        if (c || a.length > 4) return `<polygon points="${a.join(' ')}" ${s.replace('evenodd', 'nonzero')} stroke-linejoin="round"/>` + (c ? a.map((n, i) => i % 2 ? '' : `<circle cx="${n}" cy="${a[i + 1]}" r="${6 * v.w / (svg.clientWidth || 600)}" fill="#fff" stroke="#212121" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`).join('') : '');
         return a === 'all' ? `<path d="${site === 'I' ? g.I + g.cut : g[site]}" ${s}/>` : `<rect x="${Math.min(a[0], a[2])}" y="${Math.min(a[1], a[3])}" width="${Math.abs(a[2] - a[0])}" height="${Math.abs(a[3] - a[1])}" ${s}/>`;
       }).join('');
       const k = v.w / (svg.clientWidth || 600);   // 화면에서 글자 크기를 일정하게
       const small = k > 3 ? .68 : 1;               // 휴대폰 전체 보기에서는 핀·이름표를 줄여 서로 덜 가리게
       const at = (x, y) => `transform="translate(${x} ${y}) scale(${k * small})"`;
-      top.innerHTML = (ph ? [] : Object.keys(LABEL)).map(key => {
+      top.innerHTML = (ph ? [] : Object.keys(LABEL).filter(x => x[0] !== opt.hide)).map(key => {
         const s = key[0];
         const t = s === 'I' ? ['용현학익1블럭', '부지조성공사'] : [CFG.sites[s].name], w = Math.max(...t.map(x => x.length)) * 14 + 16;
         return `<g ${at(...LABEL[key])} pointer-events="none"><rect x="${-w / 2}" y="-13" width="${w}" height="${8 + t.length * 18}" rx="4" fill="#fff" stroke="${COLOR[s]}" stroke-width="2"/>${t.map((x, i) => `<text y="${5 + i * 18}" text-anchor="middle" font-size="14" font-weight="700" fill="${COLOR[s]}">${x}</text>`).join('')}</g>`;
@@ -75,16 +76,15 @@
       if (p && opt.onPin && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); opt.onPin(+p.dataset.i); }
     });
     new ResizeObserver(draw).observe(svg);
-    const api = { focus(k) { v = box(k); draw(); }, setPins(p, a) { pins = p; areas = a || []; draw(); }, boxing(on) { boxing = on; svg.style.cursor = on ? 'crosshair' : ''; } };
+    const api = { focus(k) { v = box(k); draw(); }, setPins(p, a) { pins = p; areas = a || []; draw(); } };
     if (still) {
       svg.style.touchAction = 'auto'; svg.style.cursor = 'default';
       svg.addEventListener('click', e => { const p = e.target.closest('.mv-pin'); if (p && opt.onPin) opt.onPin(+p.dataset.i); });
       return api;
     }
-    const P = new Map(); let moved = 0, gap = 0, hit = null, from = null;
+    const P = new Map(); let moved = 0, gap = 0, hit = null;
     svg.addEventListener('pointerdown', e => {
-      if (!P.size) { moved = 0; hit = e.target.closest('.mv-pin'); from = boxing ? toMap(e) : null; }
-      else { from = null; draft = null; draw(); }
+      if (!P.size) { moved = 0; hit = e.target.closest('.mv-pin'); }
       P.set(e.pointerId, [e.clientX, e.clientY]); gap = 0;
       svg.setPointerCapture(e.pointerId);
     });
@@ -97,14 +97,11 @@
         const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
         if (gap) zoom(gap / d, ...toMap({ clientX: (a[0] + b[0]) / 2, clientY: (a[1] + b[1]) / 2 }));
         gap = d;
-      } else if (from) {
-        if (moved > 6) { draft = [...from, ...toMap(e)]; draw(); }
       } else if (moved > 6) {
         const k = v.w / svg.clientWidth; v.x -= dx * k; v.y -= dy * k; draw();
       }
     });
     const up = e => {
-      if (draft && P.has(e.pointerId)) { const b = draft.map(Math.round); draft = null; P.delete(e.pointerId); draw(); if (e.type === 'pointerup') opt.onBox(...b); return; }
       if (!P.delete(e.pointerId) || P.size || e.type !== 'pointerup' || moved > 6) return;
       if (hit && opt.onPin) opt.onPin(+hit.dataset.i);
       else if (opt.onPick) opt.onPick(...toMap(e).map(Math.round));

@@ -282,4 +282,4 @@ h4 { margin: 8px 0 0; font-size: 15px; }
 .rows .no { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 13px; }
 .how .map { margin: 0 0 8px; }
 .zbar { margin: -8px 0 -4px; } dialog .zbar + .map { margin-top: 0; }
-.zfoot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: -8px; font-size: 15px; } .zfoot b { flex: 1 0 100%; } .zfoot .btn { flex: 1; } .zfoot:empty { display: none; }
+.zfoot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: -8px; font-size: 15px; } .zfoot b { flex: 1 0 100%; } .zfoot .btn { flex: 1; padding-inline: 4px; white-space: nowrap; } .zfoot:empty { display: none; }

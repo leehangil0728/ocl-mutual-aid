@@ -1107,11 +1107,28 @@
       await DB.update({ ['hazards/' + (id || DB.key())]: v }); F.hd = d.date; dlg.close(); toast('저장했습니다.'); if (tab === 'hw') viewHaz();
     });
   }
-  /* 작업 위치 = 표시한 것들의 목록. 점 [x,y], 드래그한 구간 [x1,y1,x2,y2], 'all'=현장 전체
-     저장: x,y는 대표 자리, zone은 전체 목록("x,y;x1,y1,x2,y2"). 점 하나뿐이면 zone 없이 x,y만 */
+  /* 작업 위치 = 표시한 것들의 목록. 점 [x,y], 모서리를 이은 구간 [x,y,x,y,x,y,…], 'all'=현장 전체 (버전 26까지의 네모 구간은 [x1,y1,x2,y2])
+     저장: x,y는 대표 자리, zone은 전체 목록("x,y;x,y,x,y,x,y"). 점 하나뿐이면 zone 없이 x,y만 */
   const ZMAX = 20;
-  const zoneOf = h => h.zone === 'all' ? ['all'] : h.zone ? h.zone.split(';').map(s => s.split(',').map(Number)).filter(a => (a.length === 2 || a.length === 4) && a.every(n => n > 0)) : h.x == null ? [] : [[h.x, h.y]];
-  const midOf = (o, k) => o === 'all' ? MapView.mid(k) : o.length === 2 ? o : [(o[0] + o[2]) / 2, (o[1] + o[3]) / 2];
+  const zoneOf = h => h.zone === 'all' ? ['all'] : h.zone ? h.zone.split(';').map(s => s.split(',').map(Number)).filter(a => a.length > 1 && a.length % 2 === 0 && a.every(n => n > 0)) : h.x == null ? [] : [[h.x, h.y]];
+  const midOf = (o, k) => o === 'all' ? MapView.mid(k) : o.length === 2 ? o : o.length === 4 ? [(o[0] + o[2]) / 2, (o[1] + o[3]) / 2] : inside(o);
+  const pairs = o => o.reduce((r, n, i) => { i % 2 ? r[r.length - 1].push(n) : r.push([n]); return r; }, []);
+  /* 누른 점들을 이은 모양. 누른 순서대로 잇고, 선이 엇갈리면 엇갈리지 않는 가장 가까운 변에 끼워 넣음 */
+  const turn = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  const crossed = p => p.some((a, i) => p.some((c, j) => { const b = p[(i + 1) % p.length], d = p[(j + 1) % p.length]; return j > i + 1 && (j + 1) % p.length !== i && turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0; }));
+  const shapeOf = taps => taps.reduce((p, t) => {
+    if (p.length < 3 || !crossed([...p, t])) return [...p, t];
+    const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), all = p.map((a, i) => { const b = p[(i + 1) % p.length]; return { q: [...p.slice(0, i + 1), t, ...p.slice(i + 1)], d: len(a, t) + len(t, b) - len(a, b) }; }).sort((a, b) => a.d - b.d);
+    return (all.find(x => !crossed(x.q)) || all[0]).q;
+  }, []);
+  /* 구간 안쪽의 한 점: 가운데 높이에서 가장 넓은 칸의 중간. ㄱ자처럼 꺾여도 핀이 밖으로 나가지 않음 */
+  function inside(o) {
+    const p = pairs(o), ys = p.map(q => q[1]), y = (Math.min(...ys) + Math.max(...ys)) / 2 + .01, xs = [];
+    p.forEach(([x1, y1], i) => { const [x2, y2] = p[(i + 1) % p.length]; if ((y1 > y) !== (y2 > y)) xs.push(x1 + (y - y1) / (y2 - y1) * (x2 - x1)); });
+    xs.sort((a, b) => a - b); let r = p[0], w = 0;
+    for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1] - xs[i] > w) { w = xs[i + 1] - xs[i]; r = [(xs[i] + xs[i + 1]) / 2, y]; }
+    return r;
+  }
   const areasOf = h => zoneOf(h).filter(o => o.length !== 2).map(a => ({ a, site: h.site }));
   function zoneSave(z, k) {
     if (!z.length) return { x: null, y: null, zone: null };
@@ -1120,23 +1137,30 @@
   const zoneText = z => { const p = z.filter(o => o.length === 2).length, b = z.length - p; return z[0] === 'all' ? '현장 전체' : [p && `점 ${p}곳`, b && `구간 ${b}곳`].filter(Boolean).join(', '); };
   /* 고위험작업 자리 고르기. set이 없으면 보기만 */
   function pickHaz(el, msg, k, get, set) {
-    let mode = 'dot'; const X = n => Math.min(2050, Math.max(430, n)), Y = n => Math.min(1498, Math.max(40, n));
-    const add = o => { const z = get().filter(x => x !== 'all'); if (z.length >= ZMAX) return toast(`한 작업에 ${ZMAX}곳까지 표시할 수 있습니다. 넓으면 ‘구간 드래그’를 써 주세요.`, true); set([...z, o]); show(); };
-    const m = MapView(el, { focus: k, onPick: set && ((x, y) => { if (mode === 'dot') add([X(x), Y(y)]); }),
-      onBox: (a, b, c, d) => { const o = [X(Math.min(a, c)), Y(Math.min(b, d)), X(Math.max(a, c)), Y(Math.max(b, d))]; if (o[2] - o[0] > 3 && o[3] - o[1] > 3) add(o); } });
+    let mode = 'dot', cur = [], base = []; const X = n => Math.min(2050, Math.max(430, n)), Y = n => Math.min(1498, Math.max(40, n));
+    const add = o => { const z = get().filter(x => x !== 'all'); if (z.length >= ZMAX) return toast(`한 작업에 ${ZMAX}곳까지 표시할 수 있습니다. 넓으면 ‘구간 표시’를 써 주세요.`, true); set([...z, o]); show(); };
+    const made = () => cur.length < 3 ? cur : [shapeOf(cur).flat()];   // 두 곳까지는 점으로 저장
+    const corner = t => {
+      if (!cur.length) base = get().filter(x => x !== 'all');
+      if (cur.length >= ZMAX) return toast(`한 구간의 모서리는 ${ZMAX}곳까지입니다. ‘다음 구간’을 눌러 나눠 주세요.`, true);
+      if (base.length >= ZMAX) return toast(`한 작업에 ${ZMAX}곳까지 표시할 수 있습니다.`, true);
+      cur = [...cur, t]; set([...base, ...made()]); show();
+    };
+    const m = MapView(el, { focus: k, hide: set && k, onPick: set && ((x, y) => { mode === 'dot' ? add([X(x), Y(y)]) : corner([X(x), Y(y)]); }) });
     const bar = set && document.createElement('div'), foot = set && document.createElement('div');
     if (set) {
       bar.className = 'zbar'; foot.className = 'zfoot'; el.before(bar); msg.after(foot);
-      bar.onclick = e => { const b = e.target.closest('[data-z]'); if (!b) return; if (b.dataset.z === 'all') set(get()[0] === 'all' ? [] : ['all']); else { mode = b.dataset.z; m.boxing(mode === 'box'); if (get()[0] === 'all') set([]); } show(); bar.querySelector(`[data-z=${b.dataset.z}]`).focus(); };
-      foot.onclick = e => { const b = e.target.closest('[data-u]'); if (b) { set(b.dataset.u === 'one' ? get().slice(0, -1) : []); show(); } };
+      bar.onclick = e => { const b = e.target.closest('[data-z]'); if (!b) return; if (b.dataset.z === 'all') set(get()[0] === 'all' ? [] : ['all']); else { mode = b.dataset.z; if (get()[0] === 'all') set([]); } cur = []; show(); bar.querySelector(`[data-z=${b.dataset.z}]`).focus(); };
+      foot.onclick = e => { const b = e.target.closest('[data-u]'); if (!b) return; const u = b.dataset.u; if (u === 'next') cur = []; else if (u === 'one' && cur.length) { cur = cur.slice(0, -1); set([...base, ...made()]); } else { cur = []; set(u === 'one' ? get().slice(0, -1) : []); } show(); };
     }
     const show = () => {
       const z = get(), all = z[0] === 'all';
-      m.setPins(z.filter(o => o.length === 2).map(o => ({ x: o[0], y: o[1], site: k })), z.filter(o => o.length !== 2).map(a => ({ a, site: k })));
+      const fix = cur.length ? base : z;
+      m.setPins(fix.filter(o => o.length === 2).map(o => ({ x: o[0], y: o[1], site: k })), [...fix.filter(o => o.length !== 2).map(a => ({ a, site: k })), ...(cur.length ? [{ a: shapeOf(cur).flat(), site: k, c: true }] : [])]);
       if (!set) { msg.textContent = `${zoneText(z)} 표시. 화면을 끌어서 움직이고, + 로 확대할 수 있습니다.`; return; }
-      put(bar, html`<div class="seg" role="group" aria-label="표시 방법">${[['dot', '점 찍기'], ['box', '구간 드래그'], ['all', '현장 전체']].map(([i, n]) => html`<button type="button" data-z="${i}" aria-pressed="${i === 'all' ? all : !all && mode === i}">${n}</button>`)}</div>`);
-      put(foot, z.length && !all ? html`<b>${zoneText(z)} 표시</b><button type="button" class="btn sm" data-u="one">마지막 지우기</button><button type="button" class="btn sm" data-u="all">모두 지우기</button>` : '');
-      msg.textContent = all ? '현장 전체를 작업 구간으로 표시했습니다. 다시 누르면 지워집니다.' : mode === 'box' ? '작업 구간의 한쪽 모서리에서 반대쪽 모서리까지 끌어 주세요. 여러 구간을 표시할 수 있습니다.' : '작업하는 자리를 모두 눌러 주세요. 끌면 지도가 움직이고, + 로 확대합니다.';
+      put(bar, html`<div class="seg" role="group" aria-label="표시 방법">${[['dot', '점 찍기'], ['box', '구간 표시'], ['all', '현장 전체']].map(([i, n]) => html`<button type="button" data-z="${i}" aria-pressed="${i === 'all' ? all : !all && mode === i}">${n}</button>`)}</div>`);
+      put(foot, z.length && !all ? html`<b>${cur.length && cur.length < 3 ? `모서리 ${cur.length}곳 누름` : `${zoneText(z)} 표시`}</b>${cur.length > 2 && html`<button type="button" class="btn sm" data-u="next">다음 구간</button>`}<button type="button" class="btn sm" data-u="one">마지막 지우기</button><button type="button" class="btn sm" data-u="all">모두 지우기</button>` : '');
+      msg.textContent = all ? '현장 전체를 작업 구간으로 표시했습니다. 다시 누르면 지워집니다.' : mode === 'box' ? cur.length > 2 ? '모서리를 더 누르면 모양이 따라 바뀝니다. 떨어진 곳도 표시하려면 ‘다음 구간’을 누르세요.' : '작업 구간의 모서리를 차례로 눌러 주세요. 세 곳부터 그 모양대로 노랗게 칠해집니다.' : '작업하는 자리를 모두 눌러 주세요. 끌면 지도가 움직이고, + 로 확대합니다.';
     };
     show(); return show;
   }
@@ -1447,7 +1471,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 26;   // sw.js 의 CACHE 번호와 같게
+  const VER = 27;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [
