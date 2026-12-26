@@ -1116,7 +1116,7 @@
   /* 누른 점들을 이은 모양. 누른 순서대로 잇고, 선이 엇갈리면 엇갈리지 않는 가장 가까운 변에 끼워 넣음 */
   const turn = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
   const crossed = p => p.some((a, i) => p.some((c, j) => { const b = p[(i + 1) % p.length], d = p[(j + 1) % p.length]; return j > i + 1 && (j + 1) % p.length !== i && turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0; }));
-  const shapeOf = taps => taps.reduce((p, t) => {
+  const shapeOf = taps => !crossed(taps) ? taps : taps.reduce((p, t) => {
     if (p.length < 3 || !crossed([...p, t])) return [...p, t];
     const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), all = p.map((a, i) => { const b = p[(i + 1) % p.length]; return { q: [...p.slice(0, i + 1), t, ...p.slice(i + 1)], d: len(a, t) + len(t, b) - len(a, b) }; }).sort((a, b) => a.d - b.d);
     return (all.find(x => !crossed(x.q)) || all[0]).q;
@@ -1471,7 +1471,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 27;   // sw.js 의 CACHE 번호와 같게
+  const VER = 28;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [
