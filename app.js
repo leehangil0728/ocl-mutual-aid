@@ -964,7 +964,7 @@
     put($('#main'), html`<div class="mhead dhead"><h2>오늘의 현장 현황 <small>${dName(d)}</small></h2>${viewPick()}</div>
       <div class="now4" id="dNow" role="group" aria-label="현장별 현황"></div>
       <div class="dgrid"><div class="dcol"><section class="box" id="dTodo"></section><section class="box" id="dHaz"></section><section class="box" id="dLoan"></section></div><div class="dcol">
-        <section class="box"><div class="bh"><h3>현장 위치도</h3><small id="dMapT"></small></div><div id="dMap"></div></section>
+        <section class="box"><div class="bh"><h3>현장 위치도</h3><small id="dMapT"></small></div><div id="dMap"></div><ul class="leg" id="dLeg" aria-label="협력업체별 색"></ul></section>
         <section class="box" id="dCal"></section></div></div>
       <section class="box" id="dWx"></section>`);
     dmap = MapView($('#dMap'), { focus: 'all', still: true, onPin: i => hazSpots(dpins[i].site) });
@@ -994,7 +994,8 @@
     const all = list(hazOf(d));
     dpins = []; const gap = 'all I'.includes(F.view) ? 45 : 15;
     haz.forEach(h => (h.x == null ? ['all'] : zoneOf(h)).forEach(o => { const [x, y] = midOf(o, h.site), p = dpins.find(q => q.site === h.site && Math.hypot(q.x - x, q.y - y) < gap); p ? p.a.add(h) : dpins.push({ x, y, site: h.site, a: new Set([h]) }); }));
-    dmap.focus(F.view); dmap.setPins(dpins.map(p => ({ ...p, n: p.a.size, label: `${site(p.site).name} 오늘 고위험작업 ${p.a.size}건: ${[...p.a].map(h => h.name).join(', ')}` })), haz.flatMap(areasOf));
+    dmap.focus(F.view); dmap.setPins(dpins.map(p => ({ ...p, n: p.a.size, col: new Set([...p.a].map(coOf)).size > 1 ? '#212121' : hex([...p.a][0]), label: `${site(p.site).name} 오늘 고위험작업 ${p.a.size}건: ${[...p.a].map(h => h.name).join(', ')}` })), haz.flatMap(areasOf));
+    put($('#dLeg'), html`${haz.filter((h, i) => haz.findIndex(x => x.site === h.site && coOf(x) === coOf(h)) === i).map(h => html`<li>${dot(h)}${F.view === 'all' && html`<b>${h.site === 'I' ? '용현학익' : site(h.site).name}</b> `}${h.co}</li>`)}`);
     $('#dMapT').textContent = wait_ ? '' : dpins.length ? '오늘 고위험작업 · 핀을 누르면 위치와 작업' : '오늘 표시할 고위험작업이 없습니다';
     const out = loanList().filter(isOut), stuff = list(items);
     put($('#dNow'), html`${CFG.order.map(k => html`<button data-act="nowV" data-id="${k}" aria-pressed="${F.view === k}">${chip(k)}<strong>${wait_ ? '–' : all.filter(h => h.site === k).length}<small>건</small></strong><em>오늘 고위험작업</em><small>자재 ${stuff.filter(i => i.site === k).length}종 · 대여 중 ${out.filter(l => l.from === k).length}건</small></button>`)}`);
@@ -1002,7 +1003,7 @@
   }
   function drawHazBox(haz, wait_) {
     put($('#dHaz'), html`<div class="bh"><h3>오늘 고위험작업 <span class="cntp">${haz.length}건</span></h3><span class="ac"><button class="btn main sm" data-act="hazToday">+ 작업 추가</button>${allBtn('hw', '전체')}</span></div>
-      ${wait_ ? html`<p class="hint">불러오는 중입니다…</p>` : !haz.length ? html`<p class="hint">오늘 등록된 고위험작업이 없습니다.</p>` : CFG.order.filter(k => haz.some(h => h.site === k)).map(k => html`<h4>${chip(k)} <small>${haz.filter(h => h.site === k).length}건</small></h4><ul class="rows">${haz.filter(h => h.site === k).map(h => html`<li><button data-act="hazSee" data-id="${h.id}">${TI(h.type)}<span><b>${h.name}</b><small>${h.place} · ${h.co} · ${h.people}명</small>${windOf(h) && html`<small class="warn">⚠ ${windOf(h)}</small>`}</span><em>${h.time}</em></button></li>`)}</ul>`)}`);
+      ${wait_ ? html`<p class="hint">불러오는 중입니다…</p>` : !haz.length ? html`<p class="hint">오늘 등록된 고위험작업이 없습니다.</p>` : CFG.order.filter(k => haz.some(h => h.site === k)).map(k => html`<h4>${chip(k)} <small>${haz.filter(h => h.site === k).length}건</small></h4><ul class="rows">${haz.filter(h => h.site === k).map(h => html`<li><button data-act="hazSee" data-id="${h.id}">${TI(h.type)}<span><b>${h.name}</b><small>${h.place} · ${dot(h)}${h.co} · ${h.people}명</small>${windOf(h) && html`<small class="warn">⚠ ${windOf(h)}</small>`}</span><em>${h.time}</em></button></li>`)}</ul>`)}`);
   }
   function drawWx() {
     const a = WX.hours(), n = a && a.slice(0, 12); if (!$('#dWx')) return;
@@ -1069,7 +1070,7 @@
   function viewHaz() {
     if (!F.hd) F.hd = today();
     const d = F.hd, a = hazList(d), busy = hazOf(d) === null; WX.load(() => { if (tab === 'hw') keep(viewHaz); });
-    const row = h => html`<li><details data-h="${h.id}" ${openHz.has(h.id) && new Raw('open')}><summary>${TI(h.type)}<span><b>${h.name}</b> <small>${h.type}</small><small class="m">${hazMeta(h)}</small>${windOf(h) && html`<small class="m warn">⚠ ${windOf(h)}</small>`}${h.x == null && canEdit(h) && html`<small class="m">지도 위치 미표시</small>`}</span></summary>
+    const row = h => html`<li><details data-h="${h.id}" ${openHz.has(h.id) && new Raw('open')}><summary>${TI(h.type)}<span><b>${h.name}</b> <small>${h.type}</small><small class="m">${dot(h)}${hazMeta(h)}</small>${windOf(h) && html`<small class="m warn">⚠ ${windOf(h)}</small>`}${h.x == null && canEdit(h) && html`<small class="m">지도 위치 미표시</small>`}</span></summary>
       <dl class="hd">${[['유해위험요인', 'risk'], ['감소대책', 'plan'], ['작업지휘자', 'lead'], ['점검자', 'check'], ['안전감시단', 'watch'], ['사용 장비', 'equip']].map(([t, k]) => h[k] && html`<dt>${t}</dt><dd>${lines(h[k]).map(x => html`<p>${x}</p>`)}</dd>`)}<dt>등록</dt><dd>${when(h.at)} ${h.byName}</dd></dl>
       ${(canEdit(h) || h.x != null) && html`<div class="ac left"><button class="btn sm" data-act="hazMap" data-id="${h.id}">${h.x == null ? '위치 표시' : '위치 보기'}</button>${canEdit(h) && html`<button class="btn sm" data-act="hazEdit" data-id="${h.id}">수정·삭제</button>`}</div>`}</details></li>`;
     put($('#main'), html`<div class="mhead"><h2>고위험작업</h2><div class="ac"><button class="btn sm" data-act="hday" data-id="-1" aria-label="이전 날">◀</button><input type="date" class="hdate" data-hdate aria-label="날짜" value="${d}"><button class="btn sm" data-act="hday" data-id="1" aria-label="다음 날">▶</button>${viewPick()}</div></div>
@@ -1080,7 +1081,7 @@
   }
   function hazForm(id, st, kept) {
     const src = id && Object.values(hz).map(x => (x.v || {})[id]).find(Boolean); if (id && !src) return;
-    const h = src || { type: '굴착', time: TIMES[0], date: F.hd || today(), ...kept, site: st || hazSite() }; let z = zoneOf(h), touched = z.length > 0; const all = Object.values(hz).flatMap(x => list(x.v)).filter(x => x.site === h.site);
+    const h = src || { type: '굴착', time: TIMES[0], date: F.hd || today(), ...kept, site: st || hazSite() }; let z = zoneOf(h), touched = z.length > 0, tone = 0, mine = false; const all = Object.values(hz).flatMap(x => list(x.v)).filter(x => x.site === h.site);
     const dl = k => html`<datalist id="l_${k}">${[...new Set(all.map(x => x[k]).filter(Boolean))].map(v => html`<option value="${v}">`)}</datalist>`;
     openDlg(html`<form id="f"><h2>${id ? '고위험작업 수정' : '고위험작업 등록'}</h2>
       ${admin && !id ? html`<label>현장<select id="fs">${CFG.order.map(k => html`<option value="${k}" ${k === h.site && new Raw('selected')}>${site(k).name}</option>`)}</select></label>` : html`<p>${chip(h.site)}</p>`}
@@ -1088,8 +1089,9 @@
       <div class="two"><label>구분<select name="type">${Object.keys(HT).map(t => html`<option ${t === h.type && new Raw('selected')}>${t}</option>`)}</select></label><label>인원<input name="people" type="number" inputmode="numeric" min="1" max="999" step="1" value="${h.people}" required placeholder="명"></label></div>
       <label>작업명<input name="name" value="${h.name}" maxlength="60" required list="l_name" placeholder="예: 흙막이 설치"></label>
       <label>작업 위치<input name="place" value="${h.place}" maxlength="100" required list="l_place" placeholder="예: 901동, 902동"></label>
-      <div class="lb">지도에 작업 위치 표시</div><div id="pick"></div><p class="hint" id="pickt"></p>
       <label>협력업체<input name="co" value="${h.co}" maxlength="40" required list="l_co"></label>
+      <div class="tones" role="radiogroup" aria-labelledby="toneL"><div class="lb" id="toneL"></div>${TONE.map(([n, c], i) => html`<label title="${n}"><input type="radio" name="tone" value="${i}" aria-label="${n}"><i class="tn" style="--t:${c}"></i></label>`)}</div><p class="hint" id="toneT" role="status"></p>
+      <div class="lb">지도에 작업 위치 표시</div><div id="pick"></div><p class="hint" id="pickt"></p>
       <div class="peo"><label>작업지휘자<input name="lead" value="${h.lead}" maxlength="20" list="l_lead"></label><label>점검자<input name="check" value="${h.check}" maxlength="20" list="l_check"></label><label>안전감시단<input name="watch" value="${h.watch}" maxlength="40" list="l_watch"></label></div>
       <label>사용 장비<input name="equip" value="${h.equip}" maxlength="60" list="l_equip" placeholder="예: 굴착기 0.6㎥"></label>
       ${['name', 'place', 'co', 'lead', 'check', 'watch', 'equip'].map(dl)}
@@ -1097,16 +1099,45 @@
       <label>감소대책<textarea name="plan" rows="3" maxlength="500" required>${h.plan}</textarea></label>
       <button type="button" class="btn" id="ex">구분에 맞는 예시 넣기</button><p class="hint">예시는 참고용입니다. 현장 위험성평가 내용에 맞게 고쳐 주세요.</p>${formEnd(id)}</form>`);
     const f = $('#f'); bindDel(f, 'hazards/' + id);
-    const show = pickHaz($('#pick'), $('#pickt'), h.site, () => z, p => { z = p; touched = true; });
+    const show = pickHaz($('#pick'), $('#pickt'), h.site, () => z, p => { z = p; touched = true; }, () => TONE[tone][1]);
+    /* 업체를 적으면 색이 정해지고, 직접 고르면 그 색을 씀 */
+    const paint = () => {
+      const day = f.date.value || h.date; if (!mine) tone = src && coOf(src) === coOf({ co: f.co.value }) && day === src.date ? toneOf(src) : nextTone(h.site, day, f.co.value, id);
+      f.querySelector(`[name=tone][value="${tone}"]`).checked = true; $('#toneL').textContent = `지도 표시 색: ${TONE[tone][0]}`;
+      const who = [...new Set(list(hazOf(day) || {}).filter(x => x.site === h.site && x.id !== id && coOf(x) !== coOf({ co: f.co.value }) && toneOf(x) === tone).map(x => x.co))];
+      $('#toneT').textContent = who.length ? `${who.join(', ')}도 이날 같은 색입니다. 구분하려면 다른 색을 골라 주세요.` : ''; show();
+    };
+    f.co.oninput = f.date.onchange = paint; f.querySelectorAll('[name=tone]').forEach(r => { r.onchange = () => { mine = true; tone = +r.value; paint(); }; }); paint();
     f.place.onchange = () => { const p = !touched && all.find(x => x.x != null && x.place === f.place.value.trim()); if (p) { z = zoneOf(p); show(); } };   // 전에 표시한 곳과 이름이 같으면 자리도 따라옴
     if ($('#fs')) $('#fs').onchange = e => { hazForm(null, e.target.value, Object.fromEntries(new FormData(f))); $('#fs').focus(); };
     const ex = $('#ex'), can = () => { ex.disabled = !HT[f.type.value][2]; }; f.type.onchange = can; can();
     ex.onclick = () => { const t = HT[f.type.value]; [['risk', t[2]], ['plan', t[3]]].forEach(([k, v]) => { if (!f[k].value.includes(v)) f[k].value = (f[k].value.trim() ? f[k].value.trim() + '\n' : '') + v; f[k].value = f[k].value.slice(0, 500); }); };
     onSubmit(f, async d => {
       need(); const v = hazRow({ ...d, site: h.site, ...zoneSave(z, h.site) }), er = hazBad(v); if (er) throw say(er);
-      await DB.update({ ['hazards/' + (id || DB.key())]: v }); F.hd = d.date; dlg.close(); toast('저장했습니다.'); if (tab === 'hw') viewHaz();
+      const day = list(hazOf(v.date) || {}).filter(x => x.site === v.site && x.id !== id).map(x => [x, coOf(x) === coOf(v) ? v.tone : toneOf(x)]).filter(([x, t]) => x.tone !== t);   // 같은 날 같은 업체는 색도 같게, 자동으로 정한 다른 업체 색은 밀리지 않게 굳힘
+      await DB.update({ ['hazards/' + (id || DB.key())]: v, ...Object.fromEntries(day.map(([x, t]) => [`hazards/${x.id}/tone`, t])) }); F.hd = d.date; dlg.close(); toast('저장했습니다.'); if (tab === 'hw') viewHaz();
     });
   }
+  /* 지도 색: 한 현장에서 같은 날 일하는 협력업체를 서로 다르게. 저장값 tone은 TONE의 번호, 없으면(엑셀 등록·예전 작업) 안 쓰는 색을 차례로 씀 */
+  const TONE = [['노랑', '#FFC400'], ['하늘', '#3CC8FF'], ['분홍', '#FF6EB4'], ['연두', '#A8E600'], ['주황', '#FF7A00'], ['연보라', '#C79BFF'], ['흰색', '#FFFFFF'], ['청록', '#1FE0B0']];
+  const coOf = h => String(h.co || '').replace(/\s/g, '');
+  function tonesOf(k, d, skip) {
+    const a = list(hazOf(d) || {}).filter(h => h.site === k && h.id !== skip).sort((p, q) => p.at - q.at), m = new Map();
+    a.forEach(h => { if (h.tone != null && !m.has(coOf(h))) m.set(coOf(h), h.tone); });
+    a.forEach(h => { if (!m.has(coOf(h))) m.set(coOf(h), freeTone(m)); });
+    return m;
+  }
+  const freeTone = m => { const u = [...m.values()], i = TONE.findIndex((_, n) => !u.includes(n)); return i < 0 ? m.size % TONE.length : i; };
+  const toneOf = h => h.tone != null ? h.tone : tonesOf(h.site, h.date).get(coOf(h)) || 0;
+  /* 새 작업의 색: 그날 같은 업체의 색 → 그 업체가 전에 쓰던 색(비어 있으면) → 안 쓰는 색 */
+  function nextTone(k, d, co, skip) {
+    const m = tonesOf(k, d, skip), c = coOf({ co }); if (m.has(c)) return m.get(c);
+    const was = (Object.values(hz).flatMap(x => list(x.v || {})).filter(h => h.site === k && h.tone != null && coOf(h) === c).sort((p, q) => q.at - p.at)[0] || {}).tone;
+    return was != null && ![...m.values()].includes(was) ? was : freeTone(m);
+  }
+  /* 가져온 작업: 그날 그 업체 색 → 원래 색(비어 있으면) → 자동 */
+  const copyTone = (h, to) => { const m = tonesOf(h.site, to); return m.has(coOf(h)) ? m.get(coOf(h)) : h.tone != null && ![...m.values()].includes(h.tone) ? h.tone : null; };
+  const hex = h => TONE[toneOf(h)][1], dot = h => html`<i class="tn" style="--t:${hex(h)}"></i>`;
   /* 작업 위치 = 표시한 것들의 목록. 점 [x,y], 모서리를 이은 구간 [x,y,x,y,x,y,…], 'all'=현장 전체 (버전 26까지의 네모 구간은 [x1,y1,x2,y2])
      저장: x,y는 대표 자리, zone은 전체 목록("x,y;x,y,x,y,x,y"). 점 하나뿐이면 zone 없이 x,y만 */
   const ZMAX = 20;
@@ -1129,14 +1160,14 @@
     for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1] - xs[i] > w) { w = xs[i + 1] - xs[i]; r = [(xs[i] + xs[i + 1]) / 2, y]; }
     return r;
   }
-  const areasOf = h => zoneOf(h).filter(o => o.length !== 2).map(a => ({ a, site: h.site }));
+  const areasOf = h => zoneOf(h).filter(o => o.length !== 2).map(a => ({ a, site: h.site, col: hex(h) }));
   function zoneSave(z, k) {
     if (!z.length) return { x: null, y: null, zone: null };
     const [x, y] = midOf(z[0], k).map(Math.round); return { x, y, zone: z.length === 1 && z[0].length === 2 ? null : z.join(';') };
   }
   const zoneText = z => { const p = z.filter(o => o.length === 2).length, b = z.length - p; return z[0] === 'all' ? '현장 전체' : [p && `점 ${p}곳`, b && `구간 ${b}곳`].filter(Boolean).join(', '); };
   /* 고위험작업 자리 고르기. set이 없으면 보기만 */
-  function pickHaz(el, msg, k, get, set) {
+  function pickHaz(el, msg, k, get, set, col) {
     let mode = 'dot', cur = [], base = [], fin = false; const X = n => Math.min(2050, Math.max(430, n)), Y = n => Math.min(1498, Math.max(40, n));
     const add = o => { const z = get().filter(x => x !== 'all'); if (z.length >= ZMAX) return toast(`한 작업에 ${ZMAX}곳까지 표시할 수 있습니다. 넓으면 ‘구간 표시’를 써 주세요.`, true); set([...z, o]); show(); };
     const made = () => cur.length < 3 ? cur : [shapeOf(cur).flat()];   // 두 곳까지는 점으로 저장
@@ -1160,34 +1191,34 @@
     const show = () => {
       const z = get(), all = z[0] === 'all';
       const fix = cur.length ? base : z, nth = fix.filter(o => o.length !== 2).length + 1; let n = 0;
-      m.setPins(fix.filter(o => o.length === 2).map(o => ({ x: o[0], y: o[1], site: k })), [...fix.filter(o => o.length !== 2).map(a => ({ a, site: k, t: a !== 'all' && `구간 ${++n}`, p: midOf(a, k) })), ...(cur.length ? [{ a: shapeOf(cur).flat(), site: k, c: true }] : [])]);
+      m.setPins(fix.filter(o => o.length === 2).map(o => ({ x: o[0], y: o[1], site: k, col: col() })), [...fix.filter(o => o.length !== 2).map(a => ({ a, site: k, col: col(), t: a !== 'all' && `구간 ${++n}`, p: midOf(a, k) })), ...(cur.length ? [{ a: shapeOf(cur).flat(), site: k, col: col(), c: true }] : [])]);
       if (!set) { msg.textContent = `${zoneText(z)} 표시. 화면을 끌어서 움직이고, + 로 확대할 수 있습니다.`; return; }
       put(bar, html`<div class="seg" role="group" aria-label="표시 방법">${[['dot', '점 찍기'], ['box', '구간 표시'], ['all', '현장 전체']].map(([i, n]) => html`<button type="button" data-z="${i}" aria-pressed="${i === 'all' ? all : !all && mode === i}">${n}</button>`)}</div>`);
       put(foot, z.length && !all ? html`<b>${cur.length && cur.length < 3 ? `구간 ${nth}: 모서리 ${cur.length}곳 누름` : cur.length ? `구간 ${nth} 표시 중` : `${zoneText(z)} 표시`}</b>${cur.length > 2 && html`<button type="button" class="btn sm main" data-u="next">구간 완료</button>`}<button type="button" class="btn sm" data-u="one">마지막 지우기</button><button type="button" class="btn sm" data-u="all">모두 지우기</button>` : '');
-      msg.textContent = all ? '현장 전체를 작업 구간으로 표시했습니다. 다시 누르면 지워집니다.' : mode === 'box' ? cur.length > 2 ? '모서리를 다 눌렀으면 ‘구간 완료’를 누르세요. 그래야 다음 구간과 합쳐지지 않습니다.' : fin ? '구간을 완료했습니다. 다른 곳의 모서리를 누르면 새 구간으로 따로 표시됩니다.' : '작업 구간의 모서리를 차례로 눌러 주세요. 세 곳부터 그 모양대로 노랗게 칠해집니다.' : '작업하는 자리를 모두 눌러 주세요. 끌면 지도가 움직이고, + 로 확대합니다.';
+      msg.textContent = all ? '현장 전체를 작업 구간으로 표시했습니다. 다시 누르면 지워집니다.' : mode === 'box' ? cur.length > 2 ? '모서리를 다 눌렀으면 ‘구간 완료’를 누르세요. 그래야 다음 구간과 합쳐지지 않습니다.' : fin ? '구간을 완료했습니다. 다른 곳의 모서리를 누르면 새 구간으로 따로 표시됩니다.' : '작업 구간의 모서리를 차례로 눌러 주세요. 세 곳부터 그 모양대로 칠해집니다.' : '작업하는 자리를 모두 눌러 주세요. 끌면 지도가 움직이고, + 로 확대합니다.';
     };
     show(); return show;
   }
   /* 한 작업의 위치. 우리 현장 작업이면 여기서 바로 표시하거나 옮김 */
   function hazMap(id) {
     const h = Object.values(hz).map(x => (x.v || {})[id]).find(Boolean); if (!h) return; const own = canEdit(h); let z = zoneOf(h);
-    openDlg(html`<form id="f"><h2>작업 위치</h2><p>${chip(h.site)} <b>${h.name}</b><br><span class="hint">${dName(h.date)} · ${h.place}</span></p><div id="pick"></div><p class="hint" id="pickt"></p>
+    openDlg(html`<form id="f"><h2>작업 위치</h2><p>${chip(h.site)} <b>${h.name}</b><br><span class="hint">${dName(h.date)} · ${h.place} · ${dot(h)}${h.co}</span></p><div id="pick"></div><p class="hint" id="pickt"></p>
       <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button>${own && html`<button type="submit" class="btn main">위치 저장</button>`}</div></form>`);
-    pickHaz($('#pick'), $('#pickt'), h.site, () => z, own && (p => { z = p; }));
+    pickHaz($('#pick'), $('#pickt'), h.site, () => z, own && (p => { z = p; }), () => hex(h));
     onSubmit($('#f'), async () => { need(); if (!own) return; if (!z.length) throw say('지도에 작업하는 자리나 구간을 표시해 주세요.'); await DB.update({ ['hazards/' + id]: hazRow({ ...h, ...zoneSave(z, h.site) }) }); dlg.close(); toast('작업 위치를 저장했습니다.'); });
   }
   /* 대시보드 핀: 그 현장의 오늘 작업을 크게 볼 수 있는 지도와 번호 목록 */
   function hazSpots(k) {
     const a = list(hazOf(today())).filter(h => h.site === k).sort((p, q) => (p.x == null) - (q.x == null) || p.at - q.at), on = a.filter(h => h.x != null);
     openDlg(html`<div class="how"><h2>오늘 고위험작업 위치</h2><p>${chip(k)} ${dName(today())} · ${a.length}건</p>${on.length > 0 && html`<div id="pick"></div>`}
-      <ul class="rows">${a.map((h, i) => html`<li><button type="button" data-hsee="${h.id}"><b class="no">${h.x == null ? '–' : i + 1}</b><span><b>${h.name}</b><small>${h.place} · ${h.co} · ${h.people}명</small>${h.x == null && html`<small>지도에 위치를 표시하지 않았습니다</small>`}</span><em>${h.time}</em></button></li>`)}</ul>
+      <ul class="rows">${a.map((h, i) => html`<li><button type="button" data-hsee="${h.id}"><b class="no tn" style="--t:${hex(h)}">${h.x == null ? '–' : i + 1}</b><span><b>${h.name}</b><small>${h.place} · ${h.co} · ${h.people}명</small>${h.x == null && html`<small>지도에 위치를 표시하지 않았습니다</small>`}</span><em>${h.time}</em></button></li>`)}</ul>
       <button type="button" class="btn" data-close>닫기</button></div>`);
     const go = id => { dlg.close(); PLAN_ACT.hazSee(id); };
-    const pin = on.flatMap((h, i) => zoneOf(h).map(o => { const [x, y] = midOf(o, k); return { x, y, n: i + 1, site: k, id: h.id, label: `${i + 1}. ${h.name} (${h.place})` }; }));
+    const pin = on.flatMap((h, i) => zoneOf(h).map(o => { const [x, y] = midOf(o, k); return { x, y, n: i + 1, site: k, col: hex(h), id: h.id, label: `${i + 1}. ${h.name} (${h.place})` }; }));
     if (on.length) MapView($('#pick'), { focus: k, pins: pin, areas: on.flatMap(areasOf), onPin: i => go(pin[i].id) });
     dlg.querySelectorAll('[data-hsee]').forEach(b => { b.onclick = () => go(b.dataset.hsee); });
   }
-  const hazRow = d => ({ site: d.site, date: d.date, type: d.type, time: d.time, people: +d.people, x: d.x == null ? null : d.x, y: d.y == null ? null : d.y, zone: d.zone || null, ...Object.fromEntries(Object.keys(HMAX).map(k => [k, String(d[k] || '').trim() || null])), by: authUser.uid, byName: me.name, at: DB.now() });
+  const hazRow = d => ({ site: d.site, date: d.date, type: d.type, time: d.time, people: +d.people, x: d.x == null ? null : d.x, y: d.y == null ? null : d.y, zone: d.zone || null, tone: d.tone == null || d.tone === '' ? null : +d.tone, ...Object.fromEntries(Object.keys(HMAX).map(k => [k, String(d[k] || '').trim() || null])), by: authUser.uid, byName: me.name, at: DB.now() });
   const hazBad = v => { const k = Object.keys(HMAX).find(x => (v[x] || '').length > HMAX[x]);
     return k ? `${HH[HK.indexOf(k)]}이(가) 너무 깁니다. ${HMAX[k]}자까지입니다.` : !v.name ? '작업명을 적어 주세요.' : !v.place ? '작업 위치를 적어 주세요.' : !v.co ? '협력업체를 적어 주세요.' : !(Number.isInteger(v.people) && v.people >= 1 && v.people <= 999) ? '인원은 1~999 사이 숫자로 적어 주세요.' : !v.risk ? '유해위험요인을 적어 주세요.' : !v.plan ? '감소대책을 적어 주세요.' : ''; };
   /* 다른 날 등록한 우리 현장 작업을 골라 그대로 가져옴 */
@@ -1201,7 +1232,7 @@
     $('#from').onchange = load; load(); dlg.addEventListener('close', () => { if (off) off(); }, { once: true });
     onSubmit(f, async d => {
       need(); const b = a.filter((_, i) => d['c' + i]); if (!b.length) throw say('가져올 작업을 골라 주세요.'); if ($('#from').value === to) throw say('같은 날입니다. 다른 날을 골라 주세요.');
-      await DB.update(Object.fromEntries(b.map(h => ['hazards/' + DB.key(), hazRow({ ...h, date: to })]))); dlg.close(); toast(`${b.length}건을 가져왔습니다.`);
+      await DB.update(Object.fromEntries(b.map(h => ['hazards/' + DB.key(), hazRow({ ...h, date: to, tone: copyTone(h, to) })]))); dlg.close(); toast(`${b.length}건을 가져왔습니다.`);
     });
   }
   /* 엑셀 파일이나 붙여 넣은 표로 여러 건 등록. 제목 줄의 이름으로 열을 찾으므로 순서는 상관없음 */
@@ -1475,7 +1506,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 29;   // sw.js 의 CACHE 번호와 같게
+  const VER = 30;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [

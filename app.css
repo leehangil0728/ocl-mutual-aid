@@ -283,3 +283,8 @@ h4 { margin: 8px 0 0; font-size: 15px; }
 .how .map { margin: 0 0 8px; }
 .zbar { margin: -8px 0 -4px; } dialog .zbar + .map { margin-top: 0; }
 .zfoot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: -8px; font-size: 15px; } .zfoot b { flex: 1 0 100%; } .zfoot .btn { flex: 1; padding-inline: 4px; white-space: nowrap; } .zfoot:empty { display: none; }
+/* 협력업체별 지도 색 */
+i.tn { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--t); vertical-align: -1px; } .rows .no.tn { background: var(--t); color: var(--ink); border: 1.5px solid var(--ink); }
+.tones { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 0 4px; } .tones .lb { grid-column: 1 / -1; } .tones label { position: relative; display: grid; place-items: center; height: 44px; margin: 0; cursor: pointer; } .tones input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.tones i.tn { width: 28px; height: 28px; margin: 0; } .tones input:checked + i { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--ink); } .tones input:focus-visible + i { outline: 3px solid var(--s7); outline-offset: 7px; } #toneT:empty { display: none; }
+.leg { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 14px; } .leg:empty { display: none; }
