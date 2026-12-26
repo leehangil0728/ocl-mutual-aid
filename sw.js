@@ -1,5 +1,5 @@
 /* 휴대폰 앱 동작: 화면 파일 보관(인터넷이 약해도 열림) + 꺼져 있을 때 알림 받기 */
-const CACHE = 'ocl-share-28';
+const CACHE = 'ocl-share-29';
 const FILES = ['./', 'app.css', 'config.js', 'mapdata.js', 'map.js', 'weather.js', 'db.js', 'xlsx.js', 'app.js', 'manifest.json', 'icon-192.png', 'logo.png', 'logo-w.png', 'slogan.png', 'slogan-w.png', 'hazard-form.xlsx'];
 
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' }))))); });

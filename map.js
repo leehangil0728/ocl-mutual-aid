@@ -16,7 +16,7 @@
 
   /* opt: photo{img,w,h}가 있으면 현장 전경사진(가로 1000 기준 좌표), 없으면 항공 위치도
      focus(처음 볼 현장), hide(이름표를 뺄 현장: 자리를 찍을 때 가리지 않게), pins[{x,y,n,site,label}], onPin(i), onPick(x,y)
-     areas[{a, site, c}]: a = 'all' | [x1,y1,x2,y2](옛 네모) | [x,y,x,y,x,y,…](점을 이은 모양). c면 찍는 중이라 모서리 점도 보임 */
+     areas[{a, site, c, t, p}]: a = 'all' | [x1,y1,x2,y2](옛 네모) | [x,y,x,y,x,y,…](점을 이은 모양). c면 찍는 중이라 점선과 모서리 점으로 보임. t는 p 자리에 적는 이름 */
   window.MapView = function (el, opt) {
     if (!opt.photo && MapView.load) MapView.load();   // 배경 사진은 승인된 사람만 DB에서 받음
     const id = 'mv' + (++seq), g = window.GEO;
@@ -46,10 +46,11 @@
     function draw() {
       clamp();
       svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
-      if (zone) zone.innerHTML = areas.map(({ a, site, c }) => {
+      if (zone) zone.innerHTML = areas.map(({ a, site, c, t, p }) => {
+        const r = 1 / (svg.clientWidth || 600) * v.w, name = t ? `<text x="${p[0]}" y="${p[1]}" text-anchor="middle" dominant-baseline="central" font-size="${14 * r}" font-weight="700" fill="#212121" stroke="#fff" stroke-width="${4 * r}" stroke-linejoin="round" paint-order="stroke" pointer-events="none">${t}</text>` : '';
         const s = 'fill="#FFC400" fill-opacity=".34" fill-rule="evenodd" stroke="#FFC400" stroke-width="3" vector-effect="non-scaling-stroke"';
-        if (c || a.length > 4) return `<polygon points="${a.join(' ')}" ${s.replace('evenodd', 'nonzero')} stroke-linejoin="round"/>` + (c ? a.map((n, i) => i % 2 ? '' : `<circle cx="${n}" cy="${a[i + 1]}" r="${6 * v.w / (svg.clientWidth || 600)}" fill="#fff" stroke="#212121" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`).join('') : '');
-        return a === 'all' ? `<path d="${site === 'I' ? g.I + g.cut : g[site]}" ${s}/>` : `<rect x="${Math.min(a[0], a[2])}" y="${Math.min(a[1], a[3])}" width="${Math.abs(a[2] - a[0])}" height="${Math.abs(a[3] - a[1])}" ${s}/>`;
+        if (c || a.length > 4) return `<polygon points="${a.join(' ')}" ${s.replace('evenodd', 'nonzero')} stroke-linejoin="round"${c ? ' stroke-dasharray="7 5"' : ''}/>` + name + (c ? a.map((n, i) => i % 2 ? '' : `<circle cx="${n}" cy="${a[i + 1]}" r="${(i ? 6 : 9) * r}" fill="#fff" stroke="#212121" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`).join('') : '');
+        return a === 'all' ? `<path d="${site === 'I' ? g.I + g.cut : g[site]}" ${s}/>` : `<rect x="${Math.min(a[0], a[2])}" y="${Math.min(a[1], a[3])}" width="${Math.abs(a[2] - a[0])}" height="${Math.abs(a[3] - a[1])}" ${s}/>` + name;
       }).join('');
       const k = v.w / (svg.clientWidth || 600);   // 화면에서 글자 크기를 일정하게
       const small = k > 3 ? .68 : 1;               // 휴대폰 전체 보기에서는 핀·이름표를 줄여 서로 덜 가리게
