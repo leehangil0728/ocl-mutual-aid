@@ -949,7 +949,10 @@
     '기타': ['기타', 0, '', ''],
   };
   const TIMES = ['종일', '오전', '오후', '야간'], WIND = 7;
-  const TI = t => html`<span class="ty" aria-hidden="true">${(HT[t] || HT['기타'])[0]}</span>`;
+  const TI = t => html`<span class="ty" aria-hidden="true">${HT[t] ? HT[t][0] : String(t || '기타').replace(/\s/g, '').slice(0, 2)}</span>`;
+  /* 구분: 목록에 없으면 '기타'를 고르고 직접 적음. 저장값은 적은 글 그대로이고, 비워 두면 '기타' */
+  const TYMAX = 20, typeOpts = v => Object.keys(HT).map(t => html`<option value="${t}" ${t === (HT[v] ? v : '기타') && new Raw('selected')}>${t === '기타' ? '기타 (직접 입력)' : t}</option>`);
+  const typeOf = d => d.type === '기타' && String(d.type2 || '').trim() || d.type;
   function windOf(h) {
     if (h.date !== today() || !(HT[h.type] || [])[1] || !WX.hours()) return '';
     const m = WX.hours().filter(x => x.day === h.date && (h.time === '야간' ? x.h >= 18 : h.time === '오전' ? x.h < 12 : h.time === '오후' ? x.h >= 12 && x.h <= 18 : x.h <= 18)).sort((a, b) => b.w - a.w)[0];
@@ -1086,7 +1089,8 @@
     openDlg(html`<form id="f"><h2>${id ? '고위험작업 수정' : '고위험작업 등록'}</h2>
       ${admin && !id ? html`<label>현장<select id="fs">${CFG.order.map(k => html`<option value="${k}" ${k === h.site && new Raw('selected')}>${site(k).name}</option>`)}</select></label>` : html`<p>${chip(h.site)}</p>`}
       <div class="two"><label>작업일<input name="date" type="date" value="${h.date}" required></label><label>시간<select name="time">${TIMES.map(t => html`<option ${t === h.time && new Raw('selected')}>${t}</option>`)}</select></label></div>
-      <div class="two"><label>구분<select name="type">${Object.keys(HT).map(t => html`<option ${t === h.type && new Raw('selected')}>${t}</option>`)}</select></label><label>인원<input name="people" type="number" inputmode="numeric" min="1" max="999" step="1" value="${h.people}" required placeholder="명"></label></div>
+      <div class="two"><label>구분<select name="type">${typeOpts(h.type)}</select></label><label>인원<input name="people" type="number" inputmode="numeric" min="1" max="999" step="1" value="${h.people}" required placeholder="명"></label></div>
+      <label id="ty2">구분 직접 입력<input name="type2" maxlength="${TYMAX}" value="${h.type2 || (HT[h.type] ? '' : h.type)}" placeholder="예: 방수작업" list="l_type2" autocomplete="off"></label><datalist id="l_type2">${[...new Set(all.map(x => x.type).filter(x => x && !HT[x]))].map(v => html`<option value="${v}">`)}</datalist>
       <label>작업명<input name="name" value="${h.name}" maxlength="60" required list="l_name" placeholder="예: 흙막이 설치"></label>
       <label>작업 위치<input name="place" value="${h.place}" maxlength="100" required list="l_place" placeholder="예: 901동, 902동"></label>
       <label>협력업체<input name="co" value="${h.co}" maxlength="40" required list="l_co"></label>
@@ -1110,7 +1114,7 @@
     f.co.oninput = f.date.onchange = paint; f.querySelectorAll('[name=tone]').forEach(r => { r.onchange = () => { mine = true; tone = +r.value; paint(); }; }); paint();
     f.place.onchange = () => { const p = !touched && all.find(x => x.x != null && x.place === f.place.value.trim()); if (p) { z = zoneOf(p); show(); } };   // 전에 표시한 곳과 이름이 같으면 자리도 따라옴
     if ($('#fs')) $('#fs').onchange = e => { hazForm(null, e.target.value, Object.fromEntries(new FormData(f))); $('#fs').focus(); };
-    const ex = $('#ex'), can = () => { ex.disabled = !HT[f.type.value][2]; }; f.type.onchange = can; can();
+    const ex = $('#ex'), can = () => { ex.disabled = !HT[f.type.value][2]; $('#ty2').hidden = f.type.value !== '기타'; }; f.type.onchange = () => { can(); if (f.type.value === '기타') f.type2.focus(); }; can();
     ex.onclick = () => { const t = HT[f.type.value]; [['risk', t[2]], ['plan', t[3]]].forEach(([k, v]) => { if (!f[k].value.includes(v)) f[k].value = (f[k].value.trim() ? f[k].value.trim() + '\n' : '') + v; f[k].value = f[k].value.slice(0, 500); }); };
     onSubmit(f, async d => {
       need(); const v = hazRow({ ...d, site: h.site, ...zoneSave(z, h.site) }), er = hazBad(v); if (er) throw say(er);
@@ -1218,8 +1222,8 @@
     if (on.length) MapView($('#pick'), { focus: k, pins: pin, areas: on.flatMap(areasOf), onPin: i => go(pin[i].id) });
     dlg.querySelectorAll('[data-hsee]').forEach(b => { b.onclick = () => go(b.dataset.hsee); });
   }
-  const hazRow = d => ({ site: d.site, date: d.date, type: d.type, time: d.time, people: +d.people, x: d.x == null ? null : d.x, y: d.y == null ? null : d.y, zone: d.zone || null, tone: d.tone == null || d.tone === '' ? null : +d.tone, ...Object.fromEntries(Object.keys(HMAX).map(k => [k, String(d[k] || '').trim() || null])), by: authUser.uid, byName: me.name, at: DB.now() });
-  const hazBad = v => { const k = Object.keys(HMAX).find(x => (v[x] || '').length > HMAX[x]);
+  const hazRow = d => ({ site: d.site, date: d.date, type: typeOf(d), time: d.time, people: +d.people, x: d.x == null ? null : d.x, y: d.y == null ? null : d.y, zone: d.zone || null, tone: d.tone == null || d.tone === '' ? null : +d.tone, ...Object.fromEntries(Object.keys(HMAX).map(k => [k, String(d[k] || '').trim() || null])), by: authUser.uid, byName: me.name, at: DB.now() });
+  const hazBad = v => { if (v.type.length > TYMAX) return `구분이 너무 깁니다. ${TYMAX}자까지입니다.`; const k = Object.keys(HMAX).find(x => (v[x] || '').length > HMAX[x]);
     return k ? `${HH[HK.indexOf(k)]}이(가) 너무 깁니다. ${HMAX[k]}자까지입니다.` : !v.name ? '작업명을 적어 주세요.' : !v.place ? '작업 위치를 적어 주세요.' : !v.co ? '협력업체를 적어 주세요.' : !(Number.isInteger(v.people) && v.people >= 1 && v.people <= 999) ? '인원은 1~999 사이 숫자로 적어 주세요.' : !v.risk ? '유해위험요인을 적어 주세요.' : !v.plan ? '감소대책을 적어 주세요.' : ''; };
   /* 다른 날 등록한 우리 현장 작업을 골라 그대로 가져옴 */
   function hazCopy() {
@@ -1239,7 +1243,8 @@
   const HBMAX = 200;
   const HR = [['watch', /감시/], ['equip', /장비/], ['people', /인원/], ['time', /시간|시각/], ['lead', /지휘|책임자|관리감독/], ['check', /점검|확인자/], ['plan', /대책|조치/], ['type', /구분|종류|공종|유형/], ['risk', /위험요인|위험요소|유해위험$|^위험$/], ['co', /업체|협력사|회사/], ['place', /위치|장소|구간/], ['name', /작업명|작업내용|세부작업|공사명|^(고위험)?작업$/], ['date', /작업일자?$|^일자$|^날짜$|작업날짜/], ['site', /^현장(명|구분)?$|^단지/]];
   const HW = [['항타기', /항타|천공/], ['고소작업', /고소|달비계|외벽/], ['비계·거푸집', /비계|거푸집|동바리|갱폼/], ['콘크리트 타설', /타설|펌프카/], ['해체·철거', /해체|철거/], ['화기작업', /화기|용접|용단/], ['밀폐공간', /밀폐|맨홀|정화조|저수조/], ['양중', /양중|인양|크레인|리프트/], ['전기작업', /전기|활선/], ['중장비', /장비|굴착기|굴삭기|지게차|덤프/], ['굴착', /굴착|터파기|흙막이/]];
-  const hazType = (x, name) => HT[x] ? x : (HW.find(([, r]) => r.test(x)) || Object.keys(HT).filter(t => x.length > 1 && t.includes(x)).map(t => [t])[0] || x !== '기타' && HW.find(([, r]) => r.test(name)) || ['기타'])[0];
+  /* 표에 적힌 구분: 목록의 이름으로 맞추고, 맞는 것이 없으면 적은 그대로 씀. 비어 있으면 작업명으로 짐작 */
+  const hazType = (x, name) => { if (HT[x]) return x; const by = s => (HW.find(([, r]) => r.test(s)) || [])[0]; return x ? by(x) || Object.keys(HT).find(t => x.length > 1 && t.includes(x)) || x : by(name) || '기타'; };
   function hazTime(x) {
     if (/종일|전일|주간/.test(x)) return '종일'; if (/야간/.test(x)) return '야간'; if (/오전/.test(x) && /오후/.test(x)) return '종일';
     if (/오전/.test(x)) return '오전'; if (/오후/.test(x)) return '오후';
@@ -1266,7 +1271,7 @@
       const g = Object.fromEntries(HR.map(([k]) => [k, (r[ix[k]] || '').trim()])); if (!['name', 'place', 'co', 'risk', 'plan'].some(k => g[k])) return null;
       if (g.date) day = hazDate(g.date, d0, t.d1904); if (g.site) where = siteOf(g.site);   // 날짜·현장을 비운 줄은 윗줄과 같음
       const p = g.people.match(/^\D*(\d+)(?:\.0+)?\D*$/), type = hazType(g.type, g.name);
-      return { ...g, date: day, site: where, type, time: hazTime(g.time), people: p ? p[1] : '', was: g.type && type === '기타' && g.type !== '기타' ? g.type : '' };
+      return { ...g, date: day, site: where, type, time: hazTime(g.time), people: p ? p[1] : '' };
     }).filter(Boolean);
   }
   /* 버튼을 누르면 양식을 바로 받음. 받아 둔 양식을 아직 올리지 않았으면 다시 받지 않음(등록하면 풀림) */
@@ -1291,11 +1296,11 @@
       const have = new Set(days().flatMap(d => list(hazOf(d) || {})).map(key)), seen = new Set();
       rows.forEach(v => { const k = key(v); v.bad = !v.site ? '현장 이름을 확인해 주세요.' : !canEdit(v) ? `${site(v.site).name} 작업은 그 현장에서 등록합니다. 이 줄을 빼 주세요.` : !realDay(v.date) ? '작업일을 확인해 주세요.' : hazBad(hazRow(v)) || (have.has(k) ? '이미 등록된 작업입니다. 이 줄을 빼 주세요.' : seen.has(k) ? '위에 같은 작업이 있습니다. 이 줄을 빼 주세요.' : ''); seen.add(k); });
     }
-    const head = (v, i) => html`${TI(v.type)}<span><b>${i + 1}. ${v.name || '(작업명 없음)'}</b><small class="m">${realDay(v.date) ? dName(v.date) : '작업일 없음'} · ${admin && v.site && site(v.site).name + ' · '}${hazMeta({ ...v, place: v.place || '위치 없음', co: v.co || '업체 없음', people: v.people || '?' })}</small>${v.was && html`<small class="m">구분 ‘${v.was}’은 ‘기타’로 넣습니다.</small>`}<small class="m warn">${v.bad}</small></span>`;
+    const head = (v, i) => html`${TI(v.type)}<span><b>${i + 1}. ${v.name || '(작업명 없음)'}</b><small class="m">${realDay(v.date) ? dName(v.date) : '작업일 없음'} · ${admin && v.site && site(v.site).name + ' · '}${hazMeta({ ...v, place: v.place || '위치 없음', co: v.co || '업체 없음', people: v.people || '?' })}</small><small class="m warn">${v.bad}</small></span>`;
     const opt = (a, x, t = y => y) => a.map(o => html`<option value="${o}" ${o === x && new Raw('selected')}>${t(o)}</option>`);
     const body = v => { const I = (k, t, a = '') => html`<label>${t}<input data-k="${k}" value="${v[k]}" maxlength="${HMAX[k] || 10}" ${new Raw(a)}></label>`; return html`<div class="hf">
       ${(admin || !canEdit(v)) && html`<label>현장<select data-k="site">${!mine.includes(v.site) && html`<option value="">고르세요</option>`}${opt(mine, v.site, k => site(k).name)}</select></label>`}
-      ${I('date', '작업일', 'type="date"')}<label>시간<select data-k="time">${opt(TIMES, v.time)}</select></label><label>구분<select data-k="type">${opt(Object.keys(HT), v.type)}</select></label>${I('people', '인원', 'type="number" min="1" max="999" inputmode="numeric"')}
+      ${I('date', '작업일', 'type="date"')}<label>시간<select data-k="time">${opt(TIMES, v.time)}</select></label><label>구분<select data-k="type">${typeOpts(v.type)}</select><input data-k="type2" value="${HT[v.type] ? '' : v.type}" maxlength="${TYMAX}" placeholder="예: 방수작업" aria-label="구분 직접 입력" ${HT[v.type] && v.type !== '기타' && new Raw('hidden')}></label>${I('people', '인원', 'type="number" min="1" max="999" inputmode="numeric"')}
       ${I('name', '작업명')}${I('place', '작업 위치')}${I('co', '협력업체')}${I('lead', '작업지휘자')}${I('check', '점검자')}${I('watch', '안전감시단')}${I('equip', '사용 장비')}
       ${[['risk', '유해위험요인'], ['plan', '감소대책']].map(([k, t]) => html`<label class="w">${t}<textarea data-k="${k}" rows="3">${v[k]}</textarea></label>`)}
       <button type="button" class="btn sm" data-rm>이 줄 빼기</button></div>`; };
@@ -1333,7 +1338,7 @@
     $('#xf').onchange = e => { const x = e.target.files[0]; e.target.value = ''; if (x) { $('#bp').value = ''; load(x); } };
     $('#sh').onchange = e => pick(+e.target.value); $('#bp').oninput = paste; $('#d0').onchange = again; if ($('#fs')) $('#fs').onchange = e => { s = e.target.value; again(); };
     box.addEventListener('toggle', e => { const d = e.target, li = d.parentNode, v = rows[[...box.children].indexOf(li)]; if (d.open && v && !$('.hf', d)) d.insertAdjacentHTML('beforeend', esc(body(v))); }, true);
-    for (const n of ['input', 'change']) box.addEventListener(n, e => { const k = e.target.dataset.k; if (!k) return; const v = rows[[...box.children].indexOf(e.target.closest('li'))]; v[k] = e.target.value; if (k === 'type') v.was = ''; if (n === 'change') marks(); });
+    for (const n of ['input', 'change']) box.addEventListener(n, e => { const k = e.target.dataset.k; if (!k) return; const v = rows[[...box.children].indexOf(e.target.closest('li'))]; if (k === 'type' || k === 'type2') { const l = e.target.closest('label'), a = l.children[0], b = l.children[1]; b.hidden = a.value !== '기타'; v.type = typeOf({ type: a.value, type2: b.value }); if (k === 'type' && n === 'change' && !b.hidden) b.focus(); } else v[k] = e.target.value; if (n === 'change') marks(); });
     f.addEventListener('click', e => {
       if (e.target.closest('[data-rm]')) { const li = e.target.closest('li'); rows.splice([...box.children].indexOf(li), 1); li.remove(); marks(); err.textContent = ''; }
       if (e.target.id === 'rmb') { [...box.children].forEach((li, i) => { if (rows[i].bad) li.remove(); }); rows = rows.filter(v => !v.bad); marks(); err.textContent = ''; }
@@ -1506,7 +1511,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 30;   // sw.js 의 CACHE 번호와 같게
+  const VER = 31;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [
