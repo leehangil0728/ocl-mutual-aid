@@ -34,7 +34,7 @@
   let me = null, admin = false, authUser = null, signing = false;
   let items = {}, loans = null, users = {}, offs = [], reg = null, installEvt = null, map = null;
   let noPhoto = false, edits = null, logs = null, offLog = null, placing = false;   // placing: true=새 위치, '현장|위치'=그 위치 옮기기
-  let mgr = false, mgrs = {}, offUsers = null, photos = {}, photoWait = {}, layer = 'photo', byItem = {}, held = {};   // held: 승인했지만 아직 건네지 않은 수량
+  let mgr = false, mgrs = {}, offUsers = null, photos = {}, photoWait = {}, fits = {}, layer = 'photo', byItem = {}, held = {};   // held: 승인했지만 아직 건네지 않은 수량
   let sos = null, offSos = null;
   let tab = 'dash', connected = true, everConnected = false;
   const F = { site: 'all', cat: '', q: '', loan: 'open', map: 'all', led: '', ledM: '', ledQ: '', view: 'all', mon: '', day: '', hd: '' };
@@ -165,7 +165,7 @@
   }
 
   /* 로그인 상태가 바뀔 때마다 여기서 시작 */
-  function reset() { offs.forEach(f => f()); offs = []; items = {}; loans = null; users = {}; MapView.load = null; MapView.src = ''; me = null; admin = false; map = null; edits = null; placing = false; if (offSos) offSos(); offSos = null; sos = null; if (offLog) offLog(); offLog = null; logs = null; F.led = ''; if (offUsers) offUsers(); offUsers = null; mgr = false; mgrs = {}; photos = {}; photoWait = {}; byItem = {}; held = {}; draft = null; events = null; hz = {}; openHz.clear(); }
+  function reset() { offs.forEach(f => f()); offs = []; items = {}; loans = null; users = {}; MapView.load = null; MapView.src = ''; me = null; admin = false; map = null; edits = null; placing = false; if (offSos) offSos(); offSos = null; sos = null; if (offLog) offLog(); offLog = null; logs = null; F.led = ''; if (offUsers) offUsers(); offUsers = null; mgr = false; mgrs = {}; photos = {}; photoWait = {}; fits = {}; byItem = {}; held = {}; draft = null; events = null; hz = {}; openHz.clear(); }
   function enter(u) {
     reset(); authUser = u;
     if (dlg.open) dlg.close();
@@ -194,6 +194,7 @@
     // shortcut: 최근 2,000건만 읽음. 끝난 기록이 아주 많아지면 연도별로 나눌 것
     offs.push(DB.on('loans', v => { const prev = loans; loans = v || {}; byItem = {}; held = {}; loanList().forEach(l => { if (!l.itemId) return; if (given(l)) (byItem[l.itemId] = byItem[l.itemId] || []).push(l); else if (l.status === 'ok') held[l.itemId] = (held[l.itemId] || 0) + l.okQty; }); if (prev) watch(prev); render(); }, lost, 2000));
     // shortcut: 최근 등록한 일정 1,000건만 읽음. 더 쌓이면 달별로 나눌 것
+    offs.push(DB.on('siteFit', v => { fits = {}; for (const k in v || {}) { const t = fitOf(v[k].f); if (t) fits[k] = t; } if (tab === 'map' && $('#mapbox')) drawPins(); }, e => console.error(e)));
     offs.push(DB.on('events', v => { events = v || {}; render(); }, e => { console.error(e); events = {}; }, 1000));
     const watchUsers = () => {
       if (offUsers) offUsers(); offUsers = null; users = {}; if (!admin && !mgr) return;
@@ -477,9 +478,9 @@
     photoOf(s).then(p => {
       if (!f.isConnected) return;
       ph = p; $('#pickh', f).textContent = p ? '현장 전경사진' : '위치도';
-      m = MapView($('#pick', f), { focus: s, photo: p, onPick(x, y) { Object.assign(own, unpos(p, x, y)); touched = true; show(); } }); show();
+      m = MapView($('#pick', f), { focus: s, photo: p, onPick(x, y) { Object.assign(own, unpos(p, x, y, s)); touched = true; show(); } }); show();
     });
-    const show = () => { if (!m) return; const xy = pos(ph, own); m.setPins(xy ? [{ x: xy[0], y: xy[1], site: s }] : []); $('#pickt', f).textContent = xy ? '위치를 표시했습니다. 다시 누르면 옮겨집니다.' : '화면을 끌어서 움직이고, + 로 확대할 수 있습니다.'; };
+    const show = () => { if (!m) return; const xy = pos(ph, own, s); m.setPins(xy ? [{ x: xy[0], y: xy[1], site: s }] : []); $('#pickt', f).textContent = xy ? '위치를 표시했습니다. 다시 누르면 옮겨집니다.' : '화면을 끌어서 움직이고, + 로 확대할 수 있습니다.'; };
     /* 이미 등록한 보관 위치를 고르면 지도 위치도 따라옴 */
     f.place.onchange = () => { const p = coords(s, f.place.value.trim()); if (!touched && (p.x != null || p.px != null)) { own = p; show(); } };
     onSubmit(f, async d => {
@@ -600,8 +601,58 @@
 
   /* ===== 위치도 =====
      전체는 항공 위치도, 현장을 고르면 그 현장이 올린 전경사진(없으면 항공 위치도) */
-  const pos = (p, i) => p ? (i.px == null ? null : [i.px, i.py * p.h / p.w]) : i.x == null ? null : [i.x, i.y];
-  const unpos = (p, x, y) => p ? { px: Math.min(1000, Math.max(0, Math.round(x))), py: Math.min(1000, Math.max(0, Math.round(y * p.w / p.h))) } : { x, y };
+  const pos = (p, i, st = i.site) => { const c = both(st, i); return p ? (c.px == null ? null : [c.px, c.py * p.h / p.w]) : c.x == null ? null : [c.x, c.y]; };
+  const unpos = (p, x, y, st) => both(st, p ? { px: Math.min(1000, Math.max(0, Math.round(x))), py: Math.min(1000, Math.max(0, Math.round(y * p.w / p.h))) } : { x, y });
+  /* 전경사진과 항공 위치도를 맞춰 둔 현장(siteFit)은 한쪽 자리로 다른 쪽 자리를 계산. 사진에 찍은 자리가 먼저 */
+  function both(st, c) {
+    const t = fits[st], ok = (q, a, b, d, e) => q && q[0] >= a && q[0] <= b && q[1] >= d && q[1] <= e; if (!t) return c;
+    if (c.px != null) { const q = t.to(c.px, c.py), y = ok(q, 430, 2050, 40, 1498); return { ...c, x: y ? q[0] : null, y: y ? q[1] : null }; }
+    if (c.x != null) { const q = t.back(c.x, c.y), y = ok(q, 0, 1000, 0, 1000); return { ...c, px: y ? q[0] : null, py: y ? q[1] : null }; }
+    return c;
+  }
+  /* 같은 곳 네 군데(사진 px,py = 지도 x,y)로 사진↔지도 변환을 구함. 비스듬히 찍은 사진도 됨. 한 줄로 늘어섰거나 순서가 엇갈리면 null */
+  function fitOf(f) {
+    const q = String(f || '').split(';').map(s => s.split(',').map(Number)); if (q.length !== 4 || q.some(a => a.length !== 4 || !a.every(Number.isFinite))) return null;
+    const A = q.map(a => [a[0], a[1]]), B = q.map(a => [a[2], a[3]]), det = (p, i, j, k) => (p[j][0] - p[i][0]) * (p[k][1] - p[i][1]) - (p[k][0] - p[i][0]) * (p[j][1] - p[i][1]);
+    for (const [i, j, k] of [[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]]) { const a = det(A, i, j, k), b = det(B, i, j, k); if (Math.abs(a) < 8000 || Math.abs(b) < 300 || a > 0 !== b > 0) return null; }
+    const solve = (P, Q) => {
+      const M = []; P.forEach(([x, y], n) => { const [u, v] = Q[n]; M.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]); });
+      for (let c = 0; c < 8; c++) {
+        let p = c; for (let r = c; r < 8; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+        [M[c], M[p]] = [M[p], M[c]]; if (Math.abs(M[c][c]) < 1e-12) return null;
+        for (let r = 0; r < 8; r++) if (r !== c) { const k = M[r][c] / M[c][c]; for (let j = c; j < 9; j++) M[r][j] -= k * M[c][j]; }
+      }
+      const h = M.map((r, i) => r[8] / r[i]);
+      return (x, y) => { const w = h[6] * x + h[7] * y + 1; return w > 1e-6 ? [Math.round((h[0] * x + h[1] * y + h[2]) / w), Math.round((h[3] * x + h[4] * y + h[5]) / w)] : null; };
+    };
+    const nm = (p, s, d) => p.map(([x, y]) => [(x - d[0]) / s, (y - d[1]) / s]), o = B[0], f1 = solve(nm(A, 1000, A[0]), nm(B, 1, o)), f2 = solve(nm(B, 1000, o), nm(A, 1, A[0]));
+    if (!f1 || !f2) return null;
+    const mv = (g, d, e) => (x, y) => { const r = g((x - d[0]) / 1000, (y - d[1]) / 1000); return r && [r[0] + e[0], r[1] + e[1]]; };
+    return { to: mv(f1, A[0], o), back: mv(f2, o, A[0]) };
+  }
+  /* 전경사진과 전체 지도에서 같은 곳을 번갈아 네 번씩 누름 */
+  function fitForm(k) {
+    const p = photos[k]; if (!p) return; const a = []; let t = null;
+    openDlg(html`<form id="f"><h2>전경사진을 전체 지도와 맞추기</h2><p>${chip(k)}</p>
+      <p class="hint">현장 모서리나 도로 모퉁이처럼 두 사진에서 똑같이 보이는 곳 네 군데를 고르세요. 서로 멀리 떨어질수록 정확합니다.</p>
+      <p class="note" id="fq" role="status"></p><div id="fp"></div><div id="fa" hidden></div>
+      <button type="button" class="btn" id="fu">마지막 지우기</button>
+      <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main">저장</button></div></form>`);
+    const f = $('#f'), add = v => { if (a.length < 8) { a.push(v); show(); } };
+    const mp = MapView($('#fp'), { photo: p, onPick: (x, y) => a.length % 2 || add([Math.min(1000, Math.max(0, x)), Math.min(1000, Math.max(0, Math.round(y * p.w / p.h)))]) });
+    const ma = MapView($('#fa'), { focus: k, hide: k, onPick: (x, y) => a.length % 2 && add([Math.min(2050, Math.max(430, x)), Math.min(1498, Math.max(40, y))]) });
+    const code = () => [0, 1, 2, 3].map(i => [...a[i * 2], ...a[i * 2 + 1]].join(',')).join(';');
+    const show = () => {
+      const n = a.length, end = n === 8, side = end || n % 2, no = Math.floor(n / 2) + 1; t = end ? fitOf(code()) : null;
+      $('#fp').hidden = !!side; $('#fa').hidden = !side; $('#fu').disabled = !n; f.querySelector('[type=submit]').disabled = !t; f.querySelector('.err').textContent = '';
+      $('#fq').textContent = !end ? `${no}/4 · ${side ? `방금 누른 ${no}번과 같은 곳을 전체 지도에서 누르세요.` : `전경사진에서 ${no}번 자리를 누르세요.`}` : t ? '노란 구간이 전경사진에 찍힌 범위입니다. 지도와 맞으면 저장하세요. 어긋나면 ‘마지막 지우기’로 다시 찍으세요.' : '네 곳이 한 줄로 모였거나 짝이 어긋났습니다. ‘마지막 지우기’로 다시 찍어 주세요.';
+      const pin = (e, r) => a.filter((_, i) => i % 2 === r).map(([x, y], i) => ({ x, y: r ? y : y * p.h / p.w, n: i + 1, site: k }));
+      const c = t && [[0, 0], [1000, 0], [1000, 1000], [0, 1000]].map(q => t.to(...q));
+      mp.setPins(pin(mp, 0)); ma.setPins(pin(ma, 1), c && c.every(Boolean) ? [{ a: c.flat(), site: k }] : []);
+    };
+    $('#fu').onclick = () => { a.pop(); show(); }; show();
+    onSubmit(f, async () => { need(); if (!t) throw say('네 곳을 모두 짝지어 주세요.'); await DB.update({ ['siteFit/' + k]: { f: code(), at: DB.now(), byName: me.name } }); dlg.close(); viewMap(); toast('맞췄습니다. 전경사진의 자재가 ‘전체’에서도 제자리에 나옵니다.'); });
+  }
   const nowPhoto = () => F.map !== 'all' && layer === 'photo' && photos[F.map] || null;
   function photoOf(k) {
     return photoWait[k] = photoWait[k] || new Promise(res => offs.push(DB.on('siteMap/' + k, v => {
@@ -616,10 +667,10 @@
       ${placing && html`<p class="note" role="status">${placing === true ? `${site(spotSite()).name} 자재가 있는 자리를 누르세요. ${admin ? '이미 있는' : '우리 현장'} 핀을 누르면 그 위치에 물품을 더합니다.` : `‘${placing.split('|')[1]}’의 새 자리를 누르세요.`}</p>`}
       <div class="seg" role="group" aria-label="볼 현장">${['all', ...CFG.order].map(x => html`<button data-focus="${x}" aria-pressed="${k === x}">${x === 'all' ? '전체' : nameW(x)}</button>`)}</div>
       ${(k !== 'all' && photos[k] || canPhoto(pk)) && html`<div class="mbar">${k !== 'all' && photos[k] && html`<div class="seg" role="group" aria-label="배경">${[['photo', '전경사진'], ['air', '항공 위치도']].map(([x, n]) => html`<button data-act="layer" data-id="${x}" aria-pressed="${layer === x}">${n}</button>`)}</div>`}
-        ${canPhoto(pk) && html`<label class="btn sm up">${site(pk).name} 전경사진 ${photos[pk] ? '교체' : '등록'}<input type="file" id="phf" accept="image/*"></label>`}</div>`}
+        ${canPhoto(pk) && html`<label class="btn sm up">${site(pk).name} 전경사진 ${photos[pk] ? '교체' : '등록'}<input type="file" id="phf" accept="image/*"></label>`}${ph && canPhoto(k) && html`<button class="btn sm" data-act="fit" data-id="${k}">전체 지도와 ${fits[k] ? '다시 ' : ''}맞추기</button>`}</div>`}
       ${admin && noPhoto && html`<div class="note"><b>항공 위치도 사진이 아직 없습니다</b><p>‘관리자용’ 폴더의 위치도_사진.jpg를 올리면 승인된 이용자에게만 보입니다.</p><label class="btn main sm up">사진 올리기<input type="file" id="mapf" accept="image/jpeg"></label></div>`}
       <div class="mapwrap"><div><div id="mapbox"></div>${ph && html`<p class="hint">${site(k).name} 전경사진 · ${when(ph.at)} ${ph.byName} 등록</p>`}</div><section id="spot" aria-live="polite"></section></div>`);
-    map = MapView($('#mapbox'), { focus: k, photo: ph, onPick: (x, y) => placing && pickSpot(unpos(ph, x, y)),
+    map = MapView($('#mapbox'), { focus: k, photo: ph, onPick: (x, y) => placing && pickSpot(unpos(ph, x, y, placing === true ? spotSite() : placing.split('|')[0])),
       onPin: n => !placing ? showSpot(n) : placing !== true ? toast('핀이 없는 빈 자리를 눌러 주세요.', true) : canEdit(spots[n]) ? spotForm(spots[n]) : showSpot(n) });
     if ($('#mapf')) $('#mapf').onchange = e => {
       const r = new FileReader(), f = e.target.files[0]; if (!f) return;
@@ -644,8 +695,10 @@
       <p class="hint">승인된 이용자만 볼 수 있습니다.${photos[k] && ' 지금 사진은 새 사진으로 바뀌며 되돌릴 수 없습니다.'}${pins && ' 표시한 핀은 사진의 같은 자리에 남으니, 등록 후 핀 위치를 확인해 주세요.'}</p>
       <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>취소</button><button type="submit" class="btn main">${photos[k] ? '교체' : '등록'}</button></div></form>`);
     onSubmit($('#f'), async () => {
-      need(); await photoOf(k); await DB.update({ ['siteMap/' + k]: { ...p, at: DB.now(), byName: me.name } });
-      F.map = k; layer = 'photo'; dlg.close(); viewMap(); toast('전경사진을 등록했습니다. ‘위치도에 자재 등록’으로 핀을 표시하세요.');
+      need(); await photoOf(k); /* 맞춤 값은 옛 사진 것이라 지움. '전체'에 나오던 자리는 그대로 남게 적어 둠 */
+      const keep = {}; if (fits[k]) list(items).filter(i => i.site === k && i.px != null).forEach(i => { const c = both(k, i); Object.assign(keep, at(i.id, { x: c.x, y: c.y })); });
+      await DB.update({ ['siteMap/' + k]: { ...p, at: DB.now(), byName: me.name }, ...keep, ...(fits[k] && { ['siteFit/' + k]: null }) });
+      F.map = k; layer = 'photo'; dlg.close(); viewMap(); toast('전경사진을 등록했습니다. ‘전체 지도와 맞추기’를 한 번 해 두면 자재가 ‘전체’에서도 제자리에 나옵니다.');
     });
   }
   async function pickSpot(c) {
@@ -711,7 +764,7 @@
   }
   function showSpot(n) {
     const s = spots[n]; if (!s) return; spotKey = s.key;
-    put($('#spot'), html`<h3>${chip(s.site)} ${s.place}</h3>${s.auto && html`<p class="hint">항공 위치도에 자리를 표시하지 않은 자재입니다. 핀은 현장 가운데에 있습니다.</p>`}<ul class="items slim">${s.a.map(row)}</ul><div class="ac left"><button class="btn" data-act="spots">위치 목록으로</button>${s.auto ? html`<button class="btn" data-focus="${s.site}">${site(s.site).name} 위치도 보기</button>` : canEdit(s) && html`<button class="btn" data-act="spotMove" data-id="${s.key}">위치 옮기기</button>`}</div>`);
+    put($('#spot'), html`<h3>${chip(s.site)} ${s.place}</h3>${s.auto && html`<p class="hint">${s.a.some(i => i.px != null) ? '전경사진을 전체 지도와 아직 맞추지 않아 핀을 현장 가운데에 모았습니다.' : '항공 위치도에 자리를 표시하지 않은 자재입니다. 핀은 현장 가운데에 있습니다.'}</p>`}<ul class="items slim">${s.a.map(row)}</ul><div class="ac left"><button class="btn" data-act="spots">위치 목록으로</button>${s.auto ? html`<button class="btn" data-focus="${s.site}">${site(s.site).name} 위치도 보기</button>` : canEdit(s) && html`<button class="btn" data-act="spotMove" data-id="${s.key}">위치 옮기기</button>`}</div>`);
   }
 
   /* ===== 대여 ===== */
@@ -1506,7 +1559,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 32;   // sw.js 의 CACHE 번호와 같게
+  const VER = 33;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [
@@ -1564,7 +1617,7 @@
     ...PLAN_ACT,
     reload: () => location.reload(), myEdit, myPw, howInstall, howNotify: () => how('알림 켜는 방법', notifyBox()), toLoans: () => { F.loan = 'open'; goTab('loans'); }, mine: () => { F.site = mySite(); goTab('items'); },
     bulk: () => bulkForm(admin && F.site !== 'all' && !draft ? F.site : ''), add: () => itemForm(null, admin && F.site !== 'all' ? F.site : ''), edit: id => itemForm(id), move: moveForm, hist, place: () => { placing = !placing; spotKey = null; if (placing && !(admin && F.map !== 'all')) F.map = mySite(); viewMap(); }, spots: () => { spotKey = null; spotList(); },
-    spotMove: id => { placing = id; F.map = id.split('|')[0]; viewMap(); scrollTo(0, 0); }, layer: id => { layer = id; placing = false; viewMap(); },
+    fit: id => fitForm(id), spotMove: id => { placing = id; F.map = id.split('|')[0]; viewMap(); scrollTo(0, 0); }, layer: id => { layer = id; placing = false; viewMap(); },
     mgrOn: async id => { await DB.update({ [`managers/${users[id].site}/${id}`]: true }); DB.ping('mgr', id).catch(() => {}); toast(`${users[id].name} 님에게 ${site(users[id].site).name} 관리자 권한을 부여했습니다.`); },
     mgrOff: async id => { await DB.update({ [`managers/${users[id].site}/${id}`]: null }); toast('관리자 권한을 해제했습니다.'); }, csv, print: () => window.print(), borrow, borrowNew: () => borrow(), sosNew, sosHelp, sosEnd: id => sosEnd(id, 'end'), sosCancel: id => sosEnd(id, 'cancel'), lend, give, deny: id => deny(id), done,
     where: id => { spotKey = items[id].site + '|' + items[id].place; F.map = items[id].site; layer = items[id].px != null ? 'photo' : 'air'; goTab('map'); },

@@ -281,7 +281,7 @@ h4 { margin: 8px 0 0; font-size: 15px; }
 .peo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .peo label { font-size: 14px; } .peo input { padding-left: 8px; padding-right: 4px; } @media (max-width: 480px) { .peo { grid-template-columns: repeat(2, minmax(0, 1fr)); } .peo label:last-child { grid-column: 1 / -1; } }
 .rows .no { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 13px; }
 .how .map { margin: 0 0 8px; }
-.zbar { margin: -8px 0 -4px; } dialog .zbar + .map { margin-top: 0; }
+.zbar { margin: -8px 0 -4px; } dialog .zbar + .map { margin-top: 0; } dialog #fp.map, dialog #fa.map { margin: 0; } #fp[hidden], #fa[hidden] { display: none; }
 .zfoot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: -8px; font-size: 15px; } .zfoot b { flex: 1 0 100%; } .zfoot .btn { flex: 1; padding-inline: 4px; white-space: nowrap; } .zfoot:empty { display: none; }
 /* 협력업체별 지도 색 */
 i.tn { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--t); vertical-align: -1px; } .rows .no.tn { background: var(--t); color: var(--ink); border: 1.5px solid var(--ink); }
