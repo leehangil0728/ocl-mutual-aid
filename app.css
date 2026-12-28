@@ -1,7 +1,7 @@
 :root {
   /* IPARK현대산업개발 CI: 흰 바탕 + 차콜 + 회색, 빨강(--hot)은 가는 막대와 숫자 강조에만 */
   --ink: #212121; --sub: #54565a; --mute: #a8a8aa; --line: #d0d0ce; --bg: #f4f4f4; --acc: #212121; --acctx: #212121; --accbg: #ededec; --hot: #f01428; --card: #fff; --red: #c00d20; --redbg: #fdf1f2; --focus: #0b62c4;
-  --s7: #1667b8; --s8: #008060; --s9: #c62828; --sI: #7b1fa2;
+  --s7: #1667b8; --s8: #008060; --s9: #c62828; --sI: #7b1fa2; --sS: #a65300; --sH: #212121;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -34,7 +34,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; } legend { font-weigh
 .pick span { display: grid; place-items: center; min-height: 48px; border: 1px solid #8a8c90; border-radius: 6px; background: #fff; }
 .pick input:checked + span { background: var(--c); border-color: var(--c); color: #fff; }
 .pick input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
-.s7 { --c: var(--s7); } .s8 { --c: var(--s8); } .s9 { --c: var(--s9); } .sI { --c: var(--sI); }
+.s7 { --c: var(--s7); } .s8 { --c: var(--s8); } .s9 { --c: var(--s9); } .sI { --c: var(--sI); } .sS { --c: var(--sS); } .sH { --c: var(--sH); }
 .chip { display: inline-block; padding: 0 8px; border-radius: 4px; background: var(--c); color: #fff; font-size: 13px; font-weight: 700; line-height: 22px; white-space: nowrap; }
 
 /* 로그인 */
@@ -239,7 +239,7 @@ h4 { margin: 8px 0 0; font-size: 15px; }
   .top, #nav, .ft { padding-inline: max(24px, calc((100% - 1264px) / 2)); } .top { display: flex; gap: 18px; padding-block: 18px 12px; border: 0; } .top img { height: 20px; } .top h1 { flex: 1; padding-left: 18px; border-left: 1px solid var(--mute); font-size: 16px; font-weight: 600; } .top .btn { display: none; }
   #nav { position: sticky; inset: 0 0 auto 0; gap: 4px; overflow-x: auto; border: 0; border-bottom: 1px solid var(--line); scrollbar-width: none; } #nav .all, #nav svg { display: none; }
   #nav button { flex: none; display: flex; align-items: center; gap: 6px; min-height: 50px; padding: 3px 12px 0; border-bottom: 3px solid transparent; font-size: 16px; color: var(--ink); } #nav button:first-child { margin-left: -12px; } #nav [aria-current], #nav [data-tab=sos][aria-current] { font-weight: 700; box-shadow: none; border-bottom-color: var(--hot); } #nav [data-tab=sos][aria-current] { color: var(--red); } #nav .cnt { position: static; }
-  .now4 { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 8px 0 4px; } .now4 button { padding-left: 18px; } .now4 [aria-pressed=true] { padding-left: 16px; } .now4 strong { font-size: 52px; } .ft { padding-block: 24px; } .ft img { height: 16px; }
+  .now4 { grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 8px 0 4px; } .now4 button { padding-left: 18px; } .now4 [aria-pressed=true] { padding-left: 16px; } .now4 strong { font-size: 52px; } .ft { padding-block: 24px; } .ft img { height: 16px; }
   #main { padding: 24px 24px 48px; min-height: calc(100vh - 190px); } #bars { padding: 0 24px; } .box { padding: 20px; } h2 { font-size: 24px; }
   .ev { height: auto; padding: 2px 6px; border-left: 3px solid var(--k); background: var(--kb); color: var(--k); font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ev small { display: inline; font-size: 11px; color: inherit; font-weight: 500; } .cal button { min-height: 104px; padding: 8px; } .cal { border-spacing: 3px; }
 }
@@ -257,10 +257,10 @@ h4 { margin: 8px 0 0; font-size: 15px; }
 #vis { display: grid; gap: 8px; } .menu.m4 { grid-template-columns: repeat(4, 1fr); } .menu + h3, .how .menu + .menu { margin-top: 12px; }
 @media (min-width: 768px) { #sub { gap: 4px; padding-inline: max(24px, calc((100% - 1264px) / 2)); } #sub button { flex: none; padding: 3px 12px 0; } #sub button:first-child { margin-left: -12px; } }
 /* 긴 현장 이름: 좁은 곳에서는 두 줄 */
-.chip { white-space: normal; word-break: keep-all; max-width: 100%; } .rows .chip, .now4 .chip { max-width: 124px; flex: none; } .pick span, .seg button { word-break: keep-all; text-align: center; } .pick span { padding: 4px 8px; line-height: 1.3; } .pick .sI { grid-column: span 2; } .vpick { max-width: 100%; } .vpick select { min-width: 0; }
-@media (max-width: 767px) { .seg:has([data-site=I], [data-focus=I], [data-led=I]) { flex-wrap: wrap; } .seg :is([data-site=I], [data-focus=I], [data-led=I]) { flex: 1 0 100%; border-left: 0; border-top: 1px solid var(--line); } }
+.chip { white-space: normal; word-break: keep-all; max-width: 100%; } .rows .chip, .now4 .chip { max-width: 124px; flex: none; } .pick span, .seg button { word-break: keep-all; text-align: center; } .pick span { padding: 4px 8px; line-height: 1.3; } .pick :is(.sI, .sS) { grid-column: span 2; } .vpick { max-width: 100%; min-width: 0; } .vpick select { min-width: 0; max-width: 260px; text-overflow: ellipsis; } .mhead > *, .mhead .ac { min-width: 0; max-width: 100%; }
+@media (max-width: 767px) { .seg:has([data-site=I], [data-focus=I], [data-led=I]) { flex-wrap: wrap; } .seg :is([data-site=I], [data-focus=I], [data-led=I], [data-site=S], [data-focus=S], [data-led=S]) { flex: 1 0 100%; border-left: 0; border-top: 1px solid var(--line); } }
 .now4 button { grid-template-rows: 1fr auto auto auto; } .now4 .chip { align-self: start; } @media (min-width: 1200px) { .now4 .chip { max-width: 100%; } }
-.help li:has(> .sI) { grid-template-columns: 1fr; gap: 2px; } .help .chip { justify-self: start; }
+.help li:has(> :is(.sI, .sS)) { grid-template-columns: 1fr; gap: 2px; } .help .chip { justify-self: start; }
 /* 공휴일 */
 .hn { color: #c62828; font-weight: 700; } .cal .hn { font-size: 10px; line-height: 1.2; letter-spacing: -.04em; } .cal button.hol b { color: #c62828 !important; } .mini tr button.hol { color: #c62828; } .mini tr button.now.hol { color: #fff; }
 @media (min-width: 768px) { .cal .hn { font-size: 12px; } }
@@ -294,3 +294,14 @@ i.tn { display: inline-block; width: 12px; height: 12px; margin-right: 5px; bord
 .pics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .pics:empty { display: none; } .pics img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: var(--bg); } .pics .btn { width: 100%; margin-top: 4px; }
 .pv { display: grid; gap: 6px; padding: 12px; background: var(--bg); font-size: 14px; } .how .hd { margin: 0; }
 dialog:has(.mapbig) { width: min(1080px, calc(100vw - 16px)); } .mapbig .map svg { max-height: 68dvh; aspect-ratio: auto; height: min(68dvh, 108vw); }
+/* 대시보드 위치도: 첫 화면을 거의 채움. 7·8·9단지를 크게, 나머지 현장은 오른쪽에 따로 */
+.seg :is([data-site=S], [data-focus=S], [data-led=S], [data-site=I], [data-focus=I], [data-led=I]) { white-space: normal; line-height: 1.25; }
+@media (min-width: 768px) { .seg :is([data-site=S], [data-focus=S], [data-led=S], [data-site=I], [data-focus=I], [data-led=I]) { flex: 0 0 auto; width: 118px; } .filter .seg { flex: 0 0 auto; min-width: 440px; } }
+#dMaps .bh .seg { width: min(100%, 320px); }
+.mapg { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); } .mp { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; margin: 0; min-width: 0; min-height: 0; } .mp figcaption { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 36px; font-size: 15px; line-height: 1.3; word-break: keep-all; } .mp figcaption .btn { flex: none; }
+.mp .map svg { aspect-ratio: auto; height: min(88vw, 60dvh); } .mpI .map svg { height: min(80vw, 56dvh); } .mpS .map svg { height: min(62vw, 48dvh); }
+.nomap { display: grid; gap: 4px; place-content: center; text-align: center; padding: 24px 16px; min-height: 120px; border: 1px dashed var(--mute); background: var(--bg); } .nomap p { font-size: 14px; color: var(--sub); word-break: keep-all; } .mp .nomap + .btn { margin-top: 8px; }
+@media (min-width: 1000px) {
+  .mapg { --mh: clamp(520px, calc(100dvh - 250px), 1000px); } .mp .map { height: 100%; } .mp .map svg { height: 100%; position: absolute; inset: 0; } .mapg:not(.all) .mp { height: var(--mh); }
+  .mapg.all { height: var(--mh); grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; } .mapg.all:has(.mpS .map) { grid-template-rows: minmax(0, 1.3fr) minmax(0, 1fr); } .mapg.all .mpC { grid-row: 1 / -1; }
+}

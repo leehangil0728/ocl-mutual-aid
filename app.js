@@ -12,7 +12,7 @@
   const put = (el, h) => { el.innerHTML = esc(h); };
 
   const site = k => (CFG.sites[k] || { name: '?', full: '?' });
-  const nameW = k => k === 'I' ? html`용현학익1블럭<wbr>부지조성공사` : site(k).name;   // 좁은 곳에서는 두 줄로
+  const nameW = k => k === 'I' ? html`용현학익1블럭<wbr>부지조성공사` : k === 'S' ? html`송도역세권구역<wbr>도시개발사업<wbr>부지조성공사` : site(k).name;   // 좁은 곳에서는 두 줄로
   const chip = k => html`<span class="chip s${k}">${nameW(k)}</span>`;
   const when = t => t ? new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
   const tel = p => p ? html`<a class="tel" href="tel:${p}">${p}</a>` : '';
@@ -40,6 +40,12 @@
   const F = { site: 'all', cat: '', q: '', loan: 'open', map: 'all', led: '', ledM: '', ledQ: '', view: 'all', mon: '', day: '', hd: '', lk: 'S', lm: '', dm: 'hw' };
 
   const mySite = () => me.site;
+  /* 본사 담당자: 소속이 '본사'인 이용자. 모든 현장 자료를 보기만 함(서버 규칙도 같음). 이용자 명단은 보지 않음 */
+  const HQ = 'H', hq = () => !admin && me.site === HQ;
+  /* 항공 위치도에 없는 현장(config 의 photo). 그 현장 전경사진 위에 표시하고, 좌표도 사진 기준(가로 1000) */
+  const off = k => !!(CFG.sites[k] || {}).photo;
+  const midK = k => off(k) ? [500, photos[k] ? Math.round(500 * photos[k].h / photos[k].w) : 350] : MapView.mid(k);
+  const mapOn = k => off(k) ? { photo: photos[k] } : { focus: k };
   const avail = i => free(i) - (held[i.id] || 0);
   const canEdit = i => admin || i.site === mySite();   // 총괄 관리자는 모든 현장(서버 규칙도 같음)
   const loanList = () => list(loans).sort((a, b) => b.at - a.at);
@@ -94,7 +100,7 @@
   dlg.addEventListener('close', () => { if (!dlg.open) dlg.innerHTML = ''; });
 
   /* ===== 로그인 · 가입 ===== */
-  const head = html`<header class="lhead"><picture><source media="(min-width: 900px)" srcset="logo-w.png"><img src="logo.png" alt="IPARK현대산업개발" width="822" height="88"></picture><div><h1>시티오씨엘 현장 공조</h1><p>7·8·9단지와 용현학익1블럭부지조성공사의 자재를 함께 봅니다</p></div><span class="slog"><img src="slogan-w.png" alt="IPARK 삶을 바꾸는 비전" width="724" height="72"></span></header>`;
+  const head = html`<header class="lhead"><picture><source media="(min-width: 900px)" srcset="logo-w.png"><img src="logo.png" alt="IPARK현대산업개발" width="822" height="88"></picture><div><h1>시티오씨엘 현장 공조</h1><p>다섯 현장의 자재와 고위험작업을 함께 봅니다</p></div><span class="slog"><img src="slogan-w.png" alt="IPARK 삶을 바꾸는 비전" width="724" height="72"></span></header>`;
 
   function viewLogin() {
     put(app, html`<main class="gate">${head}
@@ -116,9 +122,9 @@
     put(app, html`<main class="gate">${head}
       <form id="f" class="card">
         <h2>${old ? '가입 신청서 작성' : '가입 신청'}</h2>
-        <p class="hint">신청하면 소속 현장의 관리자 또는 ${CFG.approver}가 확인하고 승인합니다. 승인 전에는 자료를 볼 수 없습니다.</p>
-        <fieldset><legend>소속 현장</legend><div class="pick">
-          ${CFG.order.map(k => html`<label class="s${k}"><input type="radio" name="site" value="${k}" required><span>${nameW(k)}</span></label>`)}
+        <p class="hint">신청하면 소속 현장의 관리자 또는 ${CFG.approver}가 확인하고 승인합니다. 본사 담당자는 ‘본사’를 고르세요. 승인 전에는 자료를 볼 수 없습니다.</p>
+        <fieldset><legend>소속</legend><div class="pick">
+          ${[...CFG.order, HQ].map(k => html`<label class="s${k}"><input type="radio" name="site" value="${k}" required><span>${nameW(k)}</span></label>`)}
         </div></fieldset>
         <label>이름<input name="name" autocomplete="name" minlength="2" maxlength="20" required></label>
         ${titleField(TITLES[0])}
@@ -127,12 +133,13 @@
         <label>사번<input name="sabun" autocomplete="username" autocapitalize="off" pattern="[0-9A-Za-z]{4,12}" title="숫자·영문 4~12자" required></label>
         <label>비밀번호 <small>8자 이상, 사번은 쓸 수 없음</small><input name="pw" type="password" autocomplete="new-password" minlength="8" required></label>
         <label>비밀번호 확인<input name="pw2" type="password" autocomplete="new-password" minlength="8" required></label>`}
-        <label class="check"><input type="checkbox" required><span>개인정보 수집에 동의합니다. <small>항목: 사번·이름·직책·휴대폰 번호·소속 현장 / 목적: 본인 확인과 현장 간 자재 대여 연락 / 보관: 퇴직하거나 현장을 떠나 이용을 마칠 때까지. 가입 정보는 사이트 관리자와 소속 현장의 관리자가 봅니다. 대여를 요청하거나 승인하면 이름·직책·번호가 다른 현장 이용자에게도 보입니다. 동의하지 않으면 가입할 수 없습니다.</small></span></label>
+        <label class="check"><input type="checkbox" required><span>개인정보 수집에 동의합니다. <small>항목: 사번·이름·직책·휴대폰 번호·소속 현장 / 목적: 본인 확인과 현장 간 자재 대여 연락 / 보관: 퇴직하거나 현장을 떠나 이용을 마칠 때까지. 가입 정보는 사이트 관리자와 소속 현장의 관리자가 봅니다. 대여를 요청하거나 승인하면 이름·직책·번호가 다른 현장 이용자와 본사 담당자에게도 보입니다. 동의하지 않으면 가입할 수 없습니다.</small></span></label>
         <p class="err" role="alert"></p>
         <button type="submit" class="btn main">가입 신청</button>
         <button type="button" class="btn" id="back">${old ? '로그아웃' : '로그인으로 돌아가기'}</button>
       </form></main>`);
     bindTitle($('#f'));
+    $('#f').querySelectorAll('[name=site]').forEach(r => { r.addEventListener('change', () => { const t = $('#f').title; t.value = r.value === HQ ? '' : t.value || TITLES[0]; t.onchange(); }); });
     $('#back').onclick = () => old ? DB.logout() : viewLogin();
     onSubmit($('#f'), async d => {
       const sabun = old ? authUser.sabun : d.sabun.trim().toLowerCase();
@@ -152,7 +159,7 @@
   }
 
   function viewWait() {
-    const t = { pending: ['가입 승인을 기다리는 중입니다', `소속 현장의 관리자 또는 ${CFG.approver}가 승인하면 이 화면이 자동으로 바뀝니다.`],
+    const t = { pending: ['가입 승인을 기다리는 중입니다', `${me.site === HQ ? '' : '소속 현장의 관리자 또는 '}${CFG.approver}가 승인하면 이 화면이 자동으로 바뀝니다.`],
       rejected: ['가입이 승인되지 않았습니다', '소속 현장이나 이름이 맞는지 확인하고 다시 신청해 주세요.'],
       blocked: ['이용이 중지된 계정입니다', `계속 쓰려면 ${CFG.approver}에게 문의해 주세요.`] }[me.status];
     put(app, html`<main class="gate">${head}<div class="card" role="status"><h2>${t[0]}</h2><p>${t[1]}</p>
@@ -210,6 +217,7 @@
     };
     watchUsers();
     watchSos();
+    CFG.order.filter(off).forEach(photoOf);
     offs.push(DB.on(`managers/${mySite()}/${authUser.uid}`, v => { const was = mgr; mgr = v === true; if (was !== mgr) { if (!admin) { watchUsers(); watchSos(); } if ($('#main')) draw(tab === 'map' || tab === 'admin' || tab === 'sos'); } }, lost));
     offs.push(DB.on('tokens/' + authUser.uid, v => { devs = Object.keys(v || {}).length; if (tab === 'me') render(); }, () => {}));
     MapView.load = () => {
@@ -266,6 +274,7 @@
   const SAM = /SamsungBrowser/.test(navigator.userAgent);
   const toChrome = () => html`<a class="btn main sm" href="intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end">Chrome으로 열기</a>`;
   function notifyBox() {
+    if (me && me.status === 'approved' && hq()) return '';
     if (pushBusy === 'auto' || Notification_ok() && (DB.pushOn() || !DB.pushReady())) return '';
     if (pushBusy) return html`<div class="note" role="status"><b>알림을 등록하는 중입니다</b><p>최대 1분 걸립니다. 다른 메뉴로 옮겨도 계속 진행됩니다.</p></div>`;
     if (IOS && !installed()) return html`<div class="note"><b>아이폰에서 알림을 받으려면</b><p>Safari 아래쪽 공유 버튼을 누르고 ‘홈 화면에 추가’를 고른 뒤, 홈 화면에 생긴 앱으로 여세요.</p></div>`;
@@ -326,7 +335,7 @@
       <nav id="sub" aria-label="${GROUP}"></nav>
       <div id="bars"></div>
       <main id="main" tabindex="-1"></main>
-      <footer class="ft"><img src="slogan.png" alt="IPARK 삶을 바꾸는 비전" width="724" height="72"><span>시티오씨엘 7·8·9단지 · 용현학익1블럭부지조성공사 공조</span><a href="privacy.html">개인정보 안내</a></footer>`);
+      <footer class="ft"><img src="slogan.png" alt="IPARK 삶을 바꾸는 비전" width="724" height="72"><span>시티오씨엘 7·8·9단지 · 용현학익1블럭부지조성공사 · 송도역세권구역도시개발사업부지조성공사 공조</span><a href="privacy.html">개인정보 안내</a></footer>`);
     draw(true);
   }
   function render() { if ($('#main')) draw(false); }
@@ -375,7 +384,7 @@
   /* ===== 자재 ===== */
   function viewItems() {
     put($('#main'), html`
-      <div class="mhead"><h2>자재 현황</h2><div class="ac"><button class="btn" data-act="bulk">일괄 등록</button><button class="btn main" data-act="add">${admin || mySite() === 'I' ? '' : site(mySite()).name + ' '}자재 등록</button></div></div>
+      <div class="mhead"><h2>자재 현황</h2>${!hq() && html`<div class="ac"><button class="btn" data-act="bulk">일괄 등록</button><button class="btn main" data-act="add">${admin || site(mySite()).name.length > 4 ? '' : site(mySite()).name + ' '}자재 등록</button></div>`}</div>
       <div class="filter">
         <div class="seg" role="group" aria-label="현장">${['all', ...CFG.order].map(k => html`<button data-site="${k}" aria-pressed="${F.site === k}">${k === 'all' ? '전체' : nameW(k)}</button>`)}</div>
         <input id="q" type="search" placeholder="자재 이름이나 위치로 찾기" aria-label="자재 찾기" value="${F.q}">
@@ -418,13 +427,13 @@
       <div class="nm"><b>${i.name}</b><span class="sub">${chip(i.site)} ${i.cat}</span></div>
       <div class="qt ${f <= 0 ? 'zero' : ''}"><b>${f}</b><span>/ ${i.qty}${i.unit}</span>${i.lent > 0 && html`<small>대여 중 ${i.lent}</small>`}${held[i.id] > 0 && html`<small>인계 대기 ${held[i.id]}</small>`}</div>
       <div class="pl">${i.place}${i.x || i.px != null ? html` <button class="link" data-act="where" data-id="${i.id}">지도</button>` : ''}${i.memo && html`<small>${i.memo}</small>`}<small>${when(i.at)} ${i.byName}</small>${using(i.id)}</div>
-      <div class="ac ${canEdit(i) && i.site !== mySite() && 'w3'}">${i.site !== mySite() ? html`<button class="btn main sm" data-act="borrow" data-id="${i.id}" ${av <= 0 && new Raw('disabled')}>${av > 0 ? '대여 요청' : '잔여 수량 없음'}</button>` : ''}
+      <div class="ac ${canEdit(i) && i.site !== mySite() && 'w3'}">${i.site !== mySite() && !hq() ? html`<button class="btn main sm" data-act="borrow" data-id="${i.id}" ${av <= 0 && new Raw('disabled')}>${av > 0 ? '대여 요청' : '잔여 수량 없음'}</button>` : ''}
         ${canEdit(i) && html`<button class="btn main sm" data-act="move" data-id="${i.id}">반입·반출</button><button class="btn sm" data-act="edit" data-id="${i.id}">수정</button>`}</div></li>`;
   }
   function drawItems() {
     const a = filtered(), none = !Object.keys(items).length && !borrowed().length;
     put($('#ilist'), a.length ? html`<div class="ihead" aria-hidden="true"><span>자재</span><span>대여 가능 / 보유 수량</span><span>보관 위치</span><span></span></div><ul class="items">${a.map(row)}</ul>`
-      : html`<p class="empty">${none ? '아직 등록된 자재가 없습니다. ‘자재 등록’이나 ‘일괄 등록’으로 우리 현장 자재부터 올려 주세요.' : '조건에 맞는 자재가 없습니다. 다른 현장이나 구분으로 찾아 보세요.'}</p>`);
+      : html`<p class="empty">${none ? hq() ? '아직 등록된 자재가 없습니다.' : '아직 등록된 자재가 없습니다. ‘자재 등록’이나 ‘일괄 등록’으로 우리 현장 자재부터 올려 주세요.' : '조건에 맞는 자재가 없습니다. 다른 현장이나 구분으로 찾아 보세요.'}</p>`);
   }
   /* 수량이 바뀔 때는 항상 대장 기록을 같이 씀. 규칙이 둘 중 하나만 쓰는 것을 막음 */
   const at = (id, v) => Object.fromEntries(Object.entries(v).map(([k, x]) => [`items/${id}/${k}`, x]));
@@ -657,24 +666,25 @@
     $('#fu').onclick = () => { a.pop(); show(); }; show();
     onSubmit(f, async () => { need(); if (!t) throw say('네 곳을 모두 짝지어 주세요.'); await DB.update({ ['siteFit/' + k]: { f: code(), at: DB.now(), byName: me.name } }); dlg.close(); viewMap(); toast('맞췄습니다. 전경사진의 자재가 ‘전체’에서도 제자리에 나옵니다.'); });
   }
-  const nowPhoto = () => F.map !== 'all' && layer === 'photo' && photos[F.map] || null;
+  const nowPhoto = () => F.map !== 'all' && (layer === 'photo' || off(F.map)) && photos[F.map] || null;
   function photoOf(k) {
     return photoWait[k] = photoWait[k] || new Promise(res => offs.push(DB.on('siteMap/' + k, v => {
       photos[k] = v && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v.img) && v.w > 0 && v.h > 0 ? v : null;
-      res(photos[k]); if (tab === 'map' && F.map === k && $('#mapbox')) viewMap();
+      res(photos[k]); if (tab === 'map' && F.map === k && $('#mapbox')) viewMap(); if (tab === 'dash' && off(k) && $('#dMaps')) keep(viewDash);
     }, e => { console.error(e); photos[k] = null; res(null); })));
   }
   const spotSite = () => admin && F.map !== 'all' ? F.map : mySite();   // 새 위치를 넣을 현장
   function viewMap() {
-    const k = F.map, pk = k === 'all' ? mySite() : k, ph = nowPhoto(); if (k !== 'all') photoOf(k);
-    put($('#main'), html`<div class="mhead"><h2>자재 위치도</h2><button class="btn main" data-act="place">${placing ? '취소' : '위치도에 자재 등록'}</button></div>
+    const k = F.map, pk = k === 'all' ? mySite() : k, ph = nowPhoto(), none = off(k) && !ph; if (k !== 'all') photoOf(k);
+    put($('#main'), html`<div class="mhead"><h2>자재 위치도</h2>${!hq() && html`<button class="btn main" data-act="place">${placing ? '취소' : '위치도에 자재 등록'}</button>`}</div>
       ${placing && html`<p class="note" role="status">${placing === true ? `${site(spotSite()).name} 자재가 있는 자리를 누르세요. ${admin ? '이미 있는' : '우리 현장'} 핀을 누르면 그 위치에 물품을 더합니다.` : `‘${placing.split('|')[1]}’의 새 자리를 누르세요.`}</p>`}
       <div class="seg" role="group" aria-label="볼 현장">${['all', ...CFG.order].map(x => html`<button data-focus="${x}" aria-pressed="${k === x}">${x === 'all' ? '전체' : nameW(x)}</button>`)}</div>
-      ${(k !== 'all' && photos[k] || canPhoto(pk)) && html`<div class="mbar">${k !== 'all' && photos[k] && html`<div class="seg" role="group" aria-label="배경">${[['photo', '전경사진'], ['air', '항공 위치도']].map(([x, n]) => html`<button data-act="layer" data-id="${x}" aria-pressed="${layer === x}">${n}</button>`)}</div>`}
-        ${canPhoto(pk) && html`<label class="btn sm up">${site(pk).name} 전경사진 ${photos[pk] ? '교체' : '등록'}<input type="file" id="phf" accept="image/*"></label>`}${ph && canPhoto(k) && html`<button class="btn sm" data-act="fit" data-id="${k}">전체 지도와 ${fits[k] ? '다시 ' : ''}맞추기</button>`}</div>`}
+      ${(k !== 'all' && photos[k] || canPhoto(pk)) && html`<div class="mbar">${k !== 'all' && photos[k] && !off(k) && html`<div class="seg" role="group" aria-label="배경">${[['photo', '전경사진'], ['air', '항공 위치도']].map(([x, n]) => html`<button data-act="layer" data-id="${x}" aria-pressed="${layer === x}">${n}</button>`)}</div>`}
+        ${canPhoto(pk) && html`<label class="btn sm up">${site(pk).name} 전경사진 ${photos[pk] ? '교체' : '등록'}<input type="file" id="phf" accept="image/*"></label>`}${ph && !off(k) && canPhoto(k) && html`<button class="btn sm" data-act="fit" data-id="${k}">전체 지도와 ${fits[k] ? '다시 ' : ''}맞추기</button>`}</div>`}
       ${admin && noPhoto && html`<div class="note"><b>항공 위치도 사진이 아직 없습니다</b><p>‘관리자용’ 폴더의 위치도_사진.jpg를 올리면 승인된 이용자에게만 보입니다.</p><label class="btn main sm up">사진 올리기<input type="file" id="mapf" accept="image/jpeg"></label></div>`}
       <div class="mapwrap"><div><div id="mapbox"></div>${ph && html`<p class="hint">${site(k).name} 전경사진 · ${when(ph.at)} ${ph.byName} 등록</p>`}</div><section id="spot" aria-live="polite"></section></div>`);
-    map = MapView($('#mapbox'), { focus: k, photo: ph, onPick: (x, y) => placing && pickSpot(unpos(ph, x, y, placing === true ? spotSite() : placing.split('|')[0])),
+    if (none) put($('#mapbox'), noMap(k));
+    map = none ? { setPins() {} } : MapView($('#mapbox'), { focus: k, photo: ph, onPick: (x, y) => placing && pickSpot(unpos(ph, x, y, placing === true ? spotSite() : placing.split('|')[0])),
       onPin: n => !placing ? showSpot(n) : placing !== true ? toast('핀이 없는 빈 자리를 눌러 주세요.', true) : canEdit(spots[n]) ? spotForm(spots[n]) : showSpot(n) });
     if ($('#mapf')) $('#mapf').onchange = e => {
       const r = new FileReader(), f = e.target.files[0]; if (!f) return;
@@ -685,6 +695,7 @@
     if ($('#phf')) $('#phf').onchange = e => { const f = e.target.files[0]; if (f) photoForm(pk, f); };
     drawPins();
   }
+  const noMap = k => html`<div class="nomap"><b>${photos[k] === undefined ? '불러오는 중입니다…' : '현장 전경사진이 아직 없습니다'}</b>${photos[k] === null && html`<p>${canPhoto(k) ? '전경사진을 등록하면 그 위에 자재와 고위험작업 위치를 표시할 수 있습니다.' : '이 현장의 관리자가 전경사진을 등록하면 여기에 나옵니다.'}</p>`}</div>`;
   /* 휴대폰 사진은 커서 긴 변 1600으로 줄임. 이때 촬영 위치(GPS) 같은 숨은 정보도 빠짐 */
   async function shrink(file, side = 1600, cap = 9e5) {
     const b = await createImageBitmap(file), z = Math.min(1, side / Math.max(b.width, b.height)), c = document.createElement('canvas');
@@ -702,7 +713,7 @@
       need(); await photoOf(k); /* 맞춤 값은 옛 사진 것이라 지움. '전체'에 나오던 자리는 그대로 남게 적어 둠 */
       const keep = {}; if (fits[k]) list(items).filter(i => i.site === k && i.px != null).forEach(i => { const c = both(k, i); Object.assign(keep, at(i.id, { x: c.x, y: c.y })); });
       await DB.update({ ['siteMap/' + k]: { ...p, at: DB.now(), byName: me.name }, ...keep, ...(fits[k] && { ['siteFit/' + k]: null }) });
-      F.map = k; layer = 'photo'; dlg.close(); viewMap(); toast('전경사진을 등록했습니다. ‘전체 지도와 맞추기’를 한 번 해 두면 자재가 ‘전체’에서도 제자리에 나옵니다.');
+      F.map = k; layer = 'photo'; dlg.close(); viewMap(); toast(off(k) ? '전경사진을 등록했습니다. 이제 사진 위에 위치를 표시할 수 있습니다.' : '전경사진을 등록했습니다. ‘전체 지도와 맞추기’를 한 번 해 두면 자재가 ‘전체’에서도 제자리에 나옵니다.');
     });
   }
   async function pickSpot(c) {
@@ -720,9 +731,10 @@
     }
     const a_ = Object.values(g), gone = Object.values(no).filter(s => !g[s.key]);
     /* 항공 위치도에 자리가 없는 자재도 빠지지 않게 현장마다 핀 하나로 묶음(위치도 '전체'와 대시보드) */
-    if (!ph && (tab === 'dash' || v === 'all' && !placing)) for (const k of CFG.order) {
+    if (tab === 'dash' || !ph && v === 'all' && !placing) for (const k of CFG.order) {
+      if (off(k) !== !!ph) continue;   // 사진에만 있는 현장은 사진에서, 나머지는 항공 위치도에서
       const l = Object.values(no).filter(s => s.site === k); if (!l.length) continue;
-      const [x, y] = MapView.mid(k), a = l.flatMap(s => s.a);
+      const [x, y] = midK(k), a = l.flatMap(s => s.a);
       a_.push({ key: 'auto|' + k, auto: true, site: k, x, y, place: `자재 ${a.length}종 (위치 ${l.length}곳)`, a });
     }
     return { spots: a_, lost: gone };
@@ -736,10 +748,11 @@
   /* 핀을 고르지 않았을 때: 위치마다 물품과 수량 */
   function spotList() {
     const goods = s => s.a.slice(0, s.auto ? 5 : 99).map(i => `${i.name} ${free(i)}${i.unit}`).join(', ') + (s.auto && s.a.length > 5 ? ` 외 ${s.a.length - 5}종` : '');
-    const rest = F.map !== 'all' ? lost : [];
+    const rest = F.map !== 'all' ? lost : [], far = F.map === 'all' ? CFG.order.filter(off).map(k => [k, list(items).filter(i => i.site === k).length]).filter(x => x[1]) : [], none = off(F.map) && !nowPhoto();
     put($('#spot'), html`${spots.length ? html`<h3>위치별 물품·수량</h3><ul class="spots">${spots.map((s, n) => html`<li><button data-spot="${n}">${chip(s.site)} <b>${s.place}</b><span>${goods(s)}</span></button></li>`)}</ul>`
-      : html`<p class="empty">${F.map === 'all' ? '' : site(F.map).name + ' '}자재 중 이 화면에 표시된 것이 없습니다. ‘위치도에 자재 등록’을 누르고 자리를 누르면 핀이 생깁니다.</p>`}
-      ${rest.length > 0 && html`<h3>아직 표시하지 않은 위치</h3><ul class="spots">${rest.map(s => html`<li class="lost"><div><b>${s.place}</b><span>${goods(s)}</span></div>${canEdit(s) && html`<button class="btn sm" data-act="spotMove" data-id="${s.key}">위치 지정</button>`}</li>`)}</ul>`}`);
+      : none ? '' : html`<p class="empty">${F.map === 'all' ? '' : site(F.map).name + ' '}자재 중 이 화면에 표시된 것이 없습니다.${!hq() && ' ‘위치도에 자재 등록’을 누르고 자리를 누르면 핀이 생깁니다.'}</p>`}
+      ${far.length > 0 && html`<h3>전체 지도 밖의 현장</h3><ul class="spots">${far.map(([k, n]) => html`<li><button data-focus="${k}">${chip(k)} <span>자재 ${n}종 · 눌러서 이 현장 위치도 보기</span></button></li>`)}</ul>`}
+      ${rest.length > 0 && html`<h3>아직 표시하지 않은 위치</h3><ul class="spots">${rest.map(s => html`<li class="lost"><div><b>${s.place}</b><span>${goods(s)}</span></div>${canEdit(s) && !none && html`<button class="btn sm" data-act="spotMove" data-id="${s.key}">위치 지정</button>`}</li>`)}</ul>`}`);
   }
   function spotForm(sp) {
     const old = !!sp.place, st = sp.site || spotSite();
@@ -842,9 +855,9 @@
     const sec = (t, a, e) => html`<section><h3>${t}${a.length > 0 && html` <span class="num">${a.length}</span>`}</h3>${a.length ? html`<ul class="loans">${a.map(loanCard)}</ul>` : html`<p class="empty">${e}</p>`}</section>`;
     const due = a => a.sort((x, y) => x.due.localeCompare(y.due));   // 반납일이 가까운 순
     const open = all.filter(l => OPEN.includes(l.status)).sort((a, b) => (b.status === 'req' && b.urgent ? 1 : 0) - (a.status === 'req' && a.urgent ? 1 : 0));
-    put($('#main'), html`<div class="mhead"><h2>대여</h2><button class="btn" data-act="borrowNew">목록에 없는 자재 요청</button></div>
+    put($('#main'), html`<div class="mhead"><h2>대여</h2>${!hq() && html`<button class="btn" data-act="borrowNew">목록에 없는 자재 요청</button>`}</div>
       <div class="seg" role="group" aria-label="보기">${[['open', '진행 중'], ['past', '지난 기록']].map(([k, t]) => html`<button data-loan="${k}" aria-pressed="${F.loan === k}">${t}</button>`)}</div>
-      ${loans === null ? html`<p class="empty" role="status">불러오는 중입니다…</p>` : F.loan === 'open' ? html`
+      ${loans === null ? html`<p class="empty" role="status">불러오는 중입니다…</p>` : F.loan === 'open' ? hq() ? sec('모든 현장의 대여', due(open), '진행 중인 대여가 없습니다.') : html`
         ${sec('승인할 요청', open.filter(l => l.from === mySite() && l.status === 'req'), '다른 현장에서 온 요청이 없습니다.')}
         ${open.some(l => l.from === mySite() && l.status === 'ok') && sec('승인한 자재 — 건넨 뒤 대여 완료', open.filter(l => l.from === mySite() && l.status === 'ok'), '')}
         ${sec('대여 자재 — 회수 관리', due(open.filter(l => l.from === mySite() && isOut(l))), '회수할 자재가 없습니다.')}
@@ -927,7 +940,7 @@
     return out.map(r => ({ ...r, into: r.into === undefined ? r.d > 0 : r.into, n: Math.abs(r.d), m: new Date(r.at).toLocaleDateString('sv-SE').slice(0, 7) }));
   }
   function viewLedger() {
-    if (!F.led) F.led = mySite();
+    if (!F.led) F.led = hq() ? CFG.order[0] : mySite();
     if (offLog) offLog(); logs = null;
     put($('#main'), html`<div class="mhead"><h2>자재 반입·반출 대장</h2><div class="ac"><button class="btn" data-act="csv">엑셀 저장</button><button class="btn" data-act="print">인쇄</button></div></div>
       <div class="seg" role="group" aria-label="현장">${CFG.order.map(k => html`<button data-led="${k}" aria-pressed="${F.led === k}">${nameW(k)}</button>`)}</div>
@@ -1022,16 +1035,26 @@
   const hazMeta = h => [h.place, `${h.co} ${h.people}명`, h.time, h.lead && `지휘 ${h.lead}`].filter(Boolean).join(' · ');
 
   /* ----- 대시보드 ----- */
-  let dmap = null, dpins = [];
+  let dmaps = [];
+  /* 위치도 묶음: 7·8·9단지는 한 지도, 나머지 현장은 따로 */
+  const GRP = [['C', ['7', '8', '9']], ['I', ['I']], ['S', ['S']]], GT = { C: '시티오씨엘 7·8·9단지', I: CFG.sites.I.name, S: CFG.sites.S.name };
+  const groups = () => F.view === 'all' ? GRP : GRP.filter(g => g[1].includes(F.view));
+  const grpMap = ks => ({ fit: true, focus: F.view, ...(off(ks[0]) ? { photo: photos[ks[0]] } : { only: ks }) });
   function viewDash() {
-    const d = today();
+    const d = today(), gs = groups();
     put($('#main'), html`<div class="mhead dhead"><h2>오늘의 현장 현황 <small>${dName(d)}</small></h2>${viewPick()}</div>
+      <section class="box" id="dMaps"><div class="bh"><h3>현장 위치도</h3>${mapSeg()}</div>
+        <div class="mapg ${gs.length > 1 && 'all'}">${gs.map(([g, ks]) => html`<figure class="mp mp${g}"><figcaption><b>${ks.length > 1 ? GT[g] : nameW(ks[0])}</b>${(!off(ks[0]) || photos[ks[0]]) && html`<button class="btn sm" data-act="mapBig" data-id="${g}" aria-label="${GT[g]} 위치도 크게 보기">크게 보기</button>`}</figcaption><div id="dMap${g}"></div></figure>`)}</div>
+        <ul class="leg" id="dLeg" aria-label="지도 표시"></ul><p class="hint" id="dMapT"></p></section>
       <div class="now4" id="dNow" role="group" aria-label="현장별 현황"></div>
-      <div class="dgrid"><div class="dcol"><section class="box" id="dTodo"></section><section class="box" id="dHaz"></section><section class="box" id="dLearn"></section><section class="box" id="dLoan"></section></div><div class="dcol">
-        <section class="box"><div class="bh"><h3>현장 위치도</h3><button class="btn sm" data-act="mapBig">크게 보기</button></div>${mapSeg()}<small id="dMapT"></small><div id="dMap"></div><ul class="leg" id="dLeg" aria-label="지도 표시"></ul></section>
-        <section class="box" id="dCal"></section></div></div>
+      <div class="dgrid"><div class="dcol"><section class="box" id="dTodo"></section><section class="box" id="dHaz"></section><section class="box" id="dLoan"></section></div><div class="dcol">
+        <section class="box" id="dLearn"></section><section class="box" id="dCal"></section></div></div>
       <section class="box" id="dWx"></section>`);
-    dmap = MapView($('#dMap'), { focus: F.view, still: true, onPin: i => dashPin(dpins[i]) });
+    dmaps = gs.map(([g, ks]) => {
+      const el = $('#dMap' + g), o = { g, ks, pins: [] }, k = ks[0];
+      if (off(k) && !photos[k]) { put(el, html`${noMap(k)}${photos[k] === null && canPhoto(k) && html`<button class="btn sm" data-act="photoGo" data-id="${k}">전경사진 등록하러 가기</button>`}`); return o; }
+      o.m = MapView(el, { ...grpMap(ks), still: true, onPin: i => dashPin(o.pins[i]) }); return o;
+    });
     drawDash();
   }
   const allBtn = (t, x) => html`<button class="goall" data-tab="${t}">${x} →</button>`;
@@ -1057,40 +1080,42 @@
     const wk = ['S', 'M'].flatMap(turnList).filter(x => inT(x) && x.date >= d && x.date <= plus(d, 6)).sort((a, b) => a.date.localeCompare(b.date));
     put($('#dLearn'), html`<div class="bh"><h3>이번 주 학습·육성 <span class="cntp">${wk.length}건</span></h3>${allBtn('learn', '일정')}</div>
       ${wk.length ? html`<ul class="rows">${wk.slice(0, 8).map(x => html`<li><button data-act="turnSee" data-id="${x.id}">${chip(x.from)}<span><b>${whoOf(x)}</b><small>${LN[x.kind]} · ${dName(x.date)} ${x.time} · → ${site(x.to).name}</small></span><em class="${turnSt(x)[1]}">${turnSt(x)[0]}</em></button></li>`)}</ul>${wk.length > 8 && html`<p class="hint">외 ${wk.length - 8}건</p>`}` : html`<p class="hint">7일 안에 예정된 방문이 없습니다.</p>`}`);
-    const all = list(hazOf(d)), dp = dashPins(haz); dpins = dp.pins;
-    dmap.setPins(dpins, dp.areas); put($('#dLeg'), dp.leg);
-    $('#dMapT').textContent = wait_ && F.dm === 'hw' ? '' : dpins.length ? dp.tip : dp.none;
+    const all = list(hazOf(d)), dps = dmaps.map(o => { const dp = dashPins(haz, o.ks); o.pins = dp.pins; if (o.m) o.m.setPins(dp.pins, dp.areas); return dp; });
+    put($('#dLeg'), html`${dps.map(p => p.leg)}`);
+    $('#dMapT').textContent = wait_ && F.dm === 'hw' ? '' : dps.some(p => p.pins.length) ? dps[0].tip : dps[0].none;
     const out = loanList().filter(isOut), stuff = list(items);
     put($('#dNow'), html`${CFG.order.map(k => html`<button data-act="nowV" data-id="${k}" aria-pressed="${F.view === k}">${chip(k)}<strong>${wait_ ? '–' : all.filter(h => h.site === k).length}<small>건</small></strong><em>오늘 고위험작업</em><small>자재 ${stuff.filter(i => i.site === k).length}종 · 대여 중 ${out.filter(l => l.from === k).length}건</small></button>`)}`);
     drawWx();
   }
   /* 대시보드 지도: 고위험작업과 자재를 나눠 봄 */
   const mapSeg = () => html`<div class="seg" role="group" aria-label="지도에 볼 내용">${[['hw', '고위험작업'], ['items', '자재']].map(([k, t]) => html`<button type="button" data-act="dmSet" data-id="${k}" aria-pressed="${F.dm === k}">${t}</button>`)}</div>`;
-  function dashPins(haz) {
+  function dashPins(haz0, ks) {
+    const haz = haz0.filter(h => ks.includes(h.site));
     if (F.dm === 'items') {
-      const { spots: a } = spotsOf(F.view, null);
+      const a = (off(ks[0]) ? spotsOf(ks[0], photos[ks[0]] || { w: 1000, h: 700 }) : spotsOf(F.view, null)).spots.filter(s => ks.includes(s.site));
       return { pins: a.map(s => ({ ...s, n: s.a.length, label: `${site(s.site).name} ${s.place}` })), areas: [], none: '표시할 자재가 없습니다', tip: '자재가 있는 곳 · 숫자는 물품 종류의 수',
         leg: CFG.order.filter(k => a.some(s => s.site === k)).map(k => html`<li>${chip(k)} ${a.filter(s => s.site === k).reduce((n, s) => n + s.a.length, 0)}종</li>`) };
     }
-    const pins = [], gap = 'all I'.includes(F.view) ? 45 : 15;
+    const pins = [], gap = ks.length < 2 ? 45 : F.view === 'all' ? 25 : 15;
     haz.forEach(h => (h.x == null ? ['all'] : zoneOf(h)).forEach(o => { const [x, y] = midOf(o, h.site), p = pins.find(q => q.site === h.site && Math.hypot(q.x - x, q.y - y) < gap); p ? p.h.add(h) : pins.push({ x, y, site: h.site, h: new Set([h]) }); }));
     return { pins: pins.map(p => ({ ...p, n: p.h.size, col: new Set([...p.h].map(toneOf)).size > 1 ? '#212121' : hex([...p.h][0]), label: `${site(p.site).name} 오늘 고위험작업 ${p.h.size}건: ${[...p.h].map(h => h.name).join(', ')}` })), areas: haz.flatMap(areasOf), none: '오늘 표시할 고위험작업이 없습니다', tip: '오늘 고위험작업 · 핀을 누르면 위치와 작업',
-      leg: html`${haz.slice(0, 12).map(h => html`<li>${dot(h)}${F.view === 'all' && html`<b>${h.site === 'I' ? '용현학익' : site(h.site).name}</b> `}${h.name} <small>${h.co}</small></li>`)}${haz.length > 12 && html`<li>외 ${haz.length - 12}건</li>`}` };
+      leg: html`${haz.slice(0, 12).map(h => html`<li>${dot(h)}${F.view === 'all' && html`<b>${{ I: '용현학익', S: '송도' }[h.site] || site(h.site).name}</b> `}${h.name} <small>${h.co}</small></li>`)}${haz.length > 12 && html`<li>외 ${haz.length - 12}건</li>`}` };
   }
   function dashPin(p) {
     if (p.h) return hazSpots(p.site);
     openDlg(html`<div class="how"><h2>자재 위치</h2><p>${chip(p.site)} <b>${p.place}</b></p><ul class="rows">${p.a.map(i => html`<li><div class="evr"><span><b>${i.name}</b><small>${i.cat}${p.auto && ` · ${i.place}`}</small></span><em>${free(i)} / ${i.qty}${i.unit}</em></div></li>`)}</ul><p class="hint">앞의 숫자는 지금 대여할 수 있는 수량입니다.</p>
       <button type="button" class="btn main" id="toMap">자재 위치도에서 보기</button><button type="button" class="btn" data-close>닫기</button></div>`);
-    $('#toMap').onclick = () => { dlg.close(); F.map = p.auto ? p.site : 'all'; layer = 'air'; goTab('map'); if (!p.auto) { spotKey = p.key; drawPins(); } };
+    $('#toMap').onclick = () => { dlg.close(); F.map = p.auto || off(p.site) ? p.site : 'all'; layer = 'air'; goTab('map'); if (!p.auto) { spotKey = p.key; drawPins(); } };
   }
-  function mapBig() {
-    openDlg(html`<div class="how mapbig"><h2>현장 위치도 <small>${F.view === 'all' ? '전체 현장' : site(F.view).name}</small></h2><div id="bSeg">${mapSeg()}</div><div id="bMap"></div><p class="hint">+ − 버튼, 휠, 두 손가락으로 확대하고 끌어서 옮깁니다.</p><ul class="leg" id="bLeg"></ul><button type="button" class="btn" data-close>닫기</button></div>`);
-    let cur; const go = m => { cur = dashPins(hazList(today())); m.setPins(cur.pins, cur.areas); put($('#bLeg'), cur.leg); }, m = MapView($('#bMap'), { focus: F.view, onPin: i => dashPin(cur.pins[i]) }); go(m);
+  function mapBig(g) {
+    const ks = GRP.find(x => x[0] === g)[1];
+    openDlg(html`<div class="how mapbig"><h2>현장 위치도 <small>${GT[g]}</small></h2><div id="bSeg">${mapSeg()}</div><div id="bMap"></div><p class="hint">+ − 버튼, 휠, 두 손가락으로 확대하고 끌어서 옮깁니다.</p><ul class="leg" id="bLeg"></ul><button type="button" class="btn" data-close>닫기</button></div>`);
+    let cur; const go = m => { cur = dashPins(hazList(today()), ks); m.setPins(cur.pins, cur.areas); put($('#bLeg'), cur.leg); }, m = MapView($('#bMap'), { ...grpMap(ks), onPin: i => dashPin(cur.pins[i]) }); go(m);
     $('#bSeg').onclick = e => { const b = e.target.closest('[data-id]'); if (!b) return; F.dm = b.dataset.id; press(b); go(m); if (tab === 'dash') { drawDash(); segSync(); } };
   }
   const segSync = () => $('#main').querySelectorAll('[data-act=dmSet]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === F.dm));
   function drawHazBox(haz, wait_) {
-    put($('#dHaz'), html`<div class="bh"><h3>오늘 고위험작업 <span class="cntp">${haz.length}건</span></h3><span class="ac"><button class="btn main sm" data-act="hazToday">+ 작업 추가</button>${allBtn('hw', '전체')}</span></div>
+    put($('#dHaz'), html`<div class="bh"><h3>오늘 고위험작업 <span class="cntp">${haz.length}건</span></h3><span class="ac">${!hq() && html`<button class="btn main sm" data-act="hazToday">+ 작업 추가</button>`}${allBtn('hw', '전체')}</span></div>
       ${wait_ ? html`<p class="hint">불러오는 중입니다…</p>` : !haz.length ? html`<p class="hint">오늘 등록된 고위험작업이 없습니다.</p>` : CFG.order.filter(k => haz.some(h => h.site === k)).map(k => html`<h4>${chip(k)} <small>${haz.filter(h => h.site === k).length}건</small></h4><ul class="rows">${haz.filter(h => h.site === k).map(h => html`<li><button data-act="hazSee" data-id="${h.id}">${TI(h.type)}<span><b>${dot(h)}${h.name}</b><small>${h.place} · ${h.co} · ${h.people}명</small>${windOf(h) && html`<small class="warn">⚠ ${windOf(h)}</small>`}</span><em>${h.time}</em></button></li>`)}</ul>`)}`);
   }
   function drawWx() {
@@ -1122,10 +1147,10 @@
   function viewSched() {
     if (!F.day) F.day = today(); if (!F.mon) F.mon = F.day.slice(0, 7);
     const m = F.mon, d = F.day, sel = evOn(d);
-    put($('#main'), html`<div class="mhead"><h2>공통 스케줄</h2><div class="ac"><button class="btn sm" data-act="mon" data-id="-1" aria-label="이전 달">◀</button><b class="mlabel">${mName(m)}</b><button class="btn sm" data-act="mon" data-id="1" aria-label="다음 달">▶</button><button class="btn sm" data-act="mon" data-id="0">오늘</button><button class="btn main sm" data-act="evAdd">+ 일정</button>${viewPick()}</div></div>
+    put($('#main'), html`<div class="mhead"><h2>공통 스케줄</h2><div class="ac"><button class="btn sm" data-act="mon" data-id="-1" aria-label="이전 달">◀</button><b class="mlabel">${mName(m)}</b><button class="btn sm" data-act="mon" data-id="1" aria-label="다음 달">▶</button><button class="btn sm" data-act="mon" data-id="0">오늘</button>${!hq() && html`<button class="btn main sm" data-act="evAdd">+ 일정</button>`}${viewPick()}</div></div>
       <section class="box"><table class="cal"><thead><tr>${[...DOW].map(x => html`<th scope="col">${x}</th>`)}</tr></thead><tbody>${weeks(m).map(w => html`<tr>${w.map(x => { const a = x ? evOn(x) : []; return html`<td>${x && html`<button data-act="day" data-id="${x}" class="${x === today() && 'now'} ${HOL[x] && 'hol'}" aria-pressed="${x === d}" aria-label="${dName(x)} ${HOL[x] || ''} 일정 ${a.length}건"><b>${+x.slice(8)}</b>${HOL[x] && html`<span class="hn">${HOL[x]}</span>`}${a.slice(0, 3).map(e => html`<span class="ev k${KIND.indexOf(e.kind)}">${e.title} <small>[${siteA(e.site)}]</small></span>`)}${a.length > 3 && html`<span class="evm">+${a.length - 3}건</span>`}</button>`}</td>`; })}</tr>`)}</tbody></table>
       <p class="legend">${KIND.map((k, i) => html`<span><i class="k${i}"></i>${k}</span>`)}<span class="hn">빨간 글씨는 공휴일</span></p>${m.slice(0, 4) > HOLY && html`<p class="hint">${m.slice(0, 4)}년 공휴일은 정부가 발표한 뒤 넣습니다.</p>`}</section>
-      <section class="box" id="dayBox"><div class="bh"><h3>${dName(d)} ${HOL[d] && html`<span class="hn">${HOL[d]}</span> `}일정 <span class="cntp">${sel.length}건</span></h3><button class="btn sm" data-act="evAdd" data-id="${d}">이 날에 추가</button></div>
+      <section class="box" id="dayBox"><div class="bh"><h3>${dName(d)} ${HOL[d] && html`<span class="hn">${HOL[d]}</span> `}일정 <span class="cntp">${sel.length}건</span></h3>${!hq() && html`<button class="btn sm" data-act="evAdd" data-id="${d}">이 날에 추가</button>`}</div>
       ${events === null ? html`<p class="hint">불러오는 중입니다…</p>` : sel.length ? html`<ul class="rows">${sel.map(e => html`<li><div class="evr"><i class="k${KIND.indexOf(e.kind)}"></i><span><b>${e.title}</b><small>${siteA(e.site)} · ${e.kind}${e.time && ` · ${e.time}`}${e.end && ` · ${dName(e.date)} ~ ${dName(e.end)}`}</small>${e.memo && html`<small>${e.memo}</small>`}<small>${e.turn ? '학습·육성에서 자동으로 표시' : `${e.byName} 등록`}</small></span>${e.turn ? html`<button class="btn sm" data-act="learnGo" data-id="${e.id}">보기</button>` : canEv(e.site) && html`<button class="btn sm" data-act="evEdit" data-id="${e.id}">수정</button>`}</div></li>`)}</ul>` : html`<p class="hint">이 날은 일정이 없습니다.</p>`}</section>`);
   }
   /* 한 번 더 눌러야 지워지는 삭제 버튼 */
@@ -1163,8 +1188,8 @@
       <dl class="hd">${[['유해위험요인', 'risk'], ['감소대책', 'plan'], ['작업지휘자', 'lead'], ['점검자', 'check'], ['안전감시단', 'watch'], ['사용 장비', 'equip']].map(([t, k]) => h[k] && html`<dt>${t}</dt><dd>${lines(h[k]).map(x => html`<p>${x}</p>`)}</dd>`)}<dt>등록</dt><dd>${when(h.at)} ${h.byName}</dd></dl>
       ${(canEdit(h) || h.x != null) && html`<div class="ac left"><button class="btn sm" data-act="hazMap" data-id="${h.id}">${h.x == null ? '위치 표시' : '위치 보기'}</button>${canEdit(h) && html`<button class="btn sm" data-act="hazEdit" data-id="${h.id}">수정·삭제</button>`}</div>`}</details></li>`;
     put($('#main'), html`<div class="mhead"><h2>고위험작업</h2><div class="ac"><button class="btn sm" data-act="hday" data-id="-1" aria-label="이전 날">◀</button><input type="date" class="hdate" data-hdate aria-label="날짜" value="${d}"><button class="btn sm" data-act="hday" data-id="1" aria-label="다음 날">▶</button>${viewPick()}</div></div>
-      <div class="ac left hbtn"><button class="btn main" data-act="hazAdd">+ 작업 추가</button><button class="btn" data-act="hazCopy">이전 작업 불러오기</button></div>
-      <div class="hlist">${busy ? html`<p class="empty" role="status">불러오는 중입니다…</p>` : !a.length ? html`<p class="empty">${dName(d)}에 등록된 고위험작업이 없습니다. ‘작업 추가’로 등록하거나 ‘이전 작업 불러오기’로 가져오세요.</p>` : CFG.order.filter(k => a.some(h => h.site === k)).map(k => { const g = a.filter(h => h.site === k); return html`<section class="box"><h3>${chip(k)} <small>${g.length}건 · ${g.reduce((s, h) => s + h.people, 0)}명</small></h3><ul class="hz">${g.map(row)}</ul></section>`; })}
+      ${!hq() && html`<div class="ac left hbtn"><button class="btn main" data-act="hazAdd">+ 작업 추가</button><button class="btn" data-act="hazCopy">이전 작업 불러오기</button></div>`}
+      <div class="hlist">${busy ? html`<p class="empty" role="status">불러오는 중입니다…</p>` : !a.length ? html`<p class="empty">${dName(d)}에 등록된 고위험작업이 없습니다.${!hq() && ' ‘작업 추가’로 등록하거나 ‘이전 작업 불러오기’로 가져오세요.'}</p>` : CFG.order.filter(k => a.some(h => h.site === k)).map(k => { const g = a.filter(h => h.site === k); return html`<section class="box"><h3>${chip(k)} <small>${g.length}건 · ${g.reduce((s, h) => s + h.people, 0)}명</small></h3><ul class="hz">${g.map(row)}</ul></section>`; })}
       ${a.length > 0 && html`<p class="hint">줄을 누르면 유해위험요인과 감소대책이 펼쳐집니다.</p>`}</div>`);
   }
   function hazForm(id, st, kept) {
@@ -1225,7 +1250,7 @@
      저장: x,y는 대표 자리, zone은 전체 목록("x,y;x,y,x,y,x,y"). 점 하나뿐이면 zone 없이 x,y만 */
   const ZMAX = 20;
   const zoneOf = h => h.zone === 'all' ? ['all'] : h.zone ? h.zone.split(';').map(s => s.split(',').map(Number)).filter(a => a.length > 1 && a.length % 2 === 0 && a.every(n => n > 0)) : h.x == null ? [] : [[h.x, h.y]];
-  const midOf = (o, k) => o === 'all' ? MapView.mid(k) : o.length === 2 ? o : o.length === 4 ? [(o[0] + o[2]) / 2, (o[1] + o[3]) / 2] : inside(o);
+  const midOf = (o, k) => o === 'all' ? midK(k) : o.length === 2 ? o : o.length === 4 ? [(o[0] + o[2]) / 2, (o[1] + o[3]) / 2] : inside(o);
   const pairs = o => o.reduce((r, n, i) => { i % 2 ? r[r.length - 1].push(n) : r.push([n]); return r; }, []);
   /* 누른 점들을 이은 모양. 누른 순서대로 잇고, 선이 엇갈리면 엇갈리지 않는 가장 가까운 변에 끼워 넣음 */
   const turn = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
@@ -1251,7 +1276,8 @@
   const zoneText = z => { const p = z.filter(o => o.length === 2).length, b = z.length - p; return z[0] === 'all' ? '현장 전체' : [p && `점 ${p}곳`, b && `구간 ${b}곳`].filter(Boolean).join(', '); };
   /* 고위험작업 자리 고르기. set이 없으면 보기만 */
   function pickHaz(el, msg, k, get, set, col) {
-    let mode = 'dot', cur = [], base = [], fin = false; const X = n => Math.min(2050, Math.max(430, n)), Y = n => Math.min(1498, Math.max(40, n));
+    if (off(k) && !photos[k]) { el.remove(); msg.textContent = `${site(k).name}은(는) 현장 전경사진이 있어야 위치를 표시할 수 있습니다. 현장 관리자가 자재관리 → 위치도에서 등록합니다.`; return () => {}; }
+    let mode = 'dot', cur = [], base = [], fin = false; const [x0, x1, y0, y1] = off(k) ? [1, 1000, 1, Math.round(1000 * photos[k].h / photos[k].w)] : [430, 2050, 40, 1498], X = n => Math.min(x1, Math.max(x0, n)), Y = n => Math.min(y1, Math.max(y0, n));
     const add = o => { const z = get().filter(x => x !== 'all'); if (z.length >= ZMAX) return toast(`한 작업에 ${ZMAX}곳까지 표시할 수 있습니다. 넓으면 ‘구간 표시’를 써 주세요.`, true); set([...z, o]); show(); };
     const made = () => cur.length < 3 ? cur : [shapeOf(cur).flat()];   // 두 곳까지는 점으로 저장
     /* 구간 끝내기: 다음에 누르는 모서리는 새 구간이 됨. 첫 모서리를 다시 눌러도 끝남 */
@@ -1264,7 +1290,7 @@
       if (base.length >= ZMAX) return toast(`한 작업에 ${ZMAX}곳까지 표시할 수 있습니다.`, true);
       cur = [...cur, t]; fin = false; set([...base, ...made()]); show();
     };
-    const m = MapView(el, { focus: k, hide: set && k, onPick: set && ((x, y) => { mode === 'dot' ? add([X(x), Y(y)]) : corner([X(x), Y(y)]); }) });
+    const m = MapView(el, { ...mapOn(k), hide: set && k, onPick: set && ((x, y) => { mode === 'dot' ? add([X(x), Y(y)]) : corner([X(x), Y(y)]); }) });
     const bar = set && document.createElement('div'), foot = set && document.createElement('div');
     if (set) {
       bar.className = 'zbar'; foot.className = 'zfoot'; el.before(bar); msg.after(foot);
@@ -1293,12 +1319,12 @@
   /* 대시보드 핀: 그 현장의 오늘 작업을 크게 볼 수 있는 지도와 번호 목록 */
   function hazSpots(k) {
     const a = list(hazOf(today())).filter(h => h.site === k).sort((p, q) => (p.x == null) - (q.x == null) || p.at - q.at), on = a.filter(h => h.x != null);
-    openDlg(html`<div class="how"><h2>오늘 고위험작업 위치</h2><p>${chip(k)} ${dName(today())} · ${a.length}건</p>${on.length > 0 && html`<div id="pick"></div>`}
+    openDlg(html`<div class="how"><h2>오늘 고위험작업 위치</h2><p>${chip(k)} ${dName(today())} · ${a.length}건</p>${on.length > 0 && !(off(k) && !photos[k]) && html`<div id="pick"></div>`}
       <ul class="rows">${a.map((h, i) => html`<li><button type="button" data-hsee="${h.id}"><b class="no tn" style="--t:${hex(h)}">${h.x == null ? '–' : i + 1}</b><span><b>${h.name}</b><small>${h.place} · ${h.co} · ${h.people}명</small>${h.x == null && html`<small>지도에 위치를 표시하지 않았습니다</small>`}</span><em>${h.time}</em></button></li>`)}</ul>
       <button type="button" class="btn" data-close>닫기</button></div>`);
     const go = id => { dlg.close(); PLAN_ACT.hazSee(id); };
     const pin = on.flatMap((h, i) => zoneOf(h).map(o => { const [x, y] = midOf(o, k); return { x, y, n: i + 1, site: k, col: hex(h), id: h.id, label: `${i + 1}. ${h.name} (${h.place})` }; }));
-    if (on.length) MapView($('#pick'), { focus: k, pins: pin, areas: on.flatMap(areasOf), onPin: i => go(pin[i].id) });
+    if ($('#pick')) MapView($('#pick'), { ...mapOn(k), pins: pin, areas: on.flatMap(areasOf), onPin: i => go(pin[i].id) });
     dlg.querySelectorAll('[data-hsee]').forEach(b => { b.onclick = () => go(b.dataset.hsee); });
   }
   const hazRow = d => ({ site: d.site, date: d.date, type: typeOf(d), time: d.time, people: +d.people, x: d.x == null ? null : d.x, y: d.y == null ? null : d.y, zone: d.zone || null, tone: d.tone == null || d.tone === '' ? null : +d.tone, ...Object.fromEntries(Object.keys(HMAX).map(k => [k, String(d[k] || '').trim() || null])), by: authUser.uid, byName: me.name, at: DB.now() });
@@ -1321,7 +1347,7 @@
   }
   const PLAN_ACT = {
     menu: () => openDlg(html`<div class="how"><h2>전체 메뉴</h2>${[[GROUP, TABS().filter(([k]) => inner(k))], ['', TABS().filter(([k]) => !inner(k))]].map(([h, a]) => html`${h && html`<h3>${h}</h3>`}<div class="menu ${h && 'm4'}">${a.map(([k, t]) => html`<button type="button" data-go="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${t}${counts()[k] ? html`<b class="cnt">${counts()[k]}</b>` : ''}</button>`)}</div>`)}<button type="button" class="btn" data-close>닫기</button></div>`),
-    dmSet: k => { F.dm = k; segSync(); drawDash(); }, mapBig,
+    dmSet: k => { F.dm = k; segSync(); drawDash(); }, mapBig, photoGo: k => { F.map = k; goTab('map'); },
     nowV: k => { F.view = F.view === k ? 'all' : k; keep(viewDash); },
     dayGo: d => { F.day = d; F.mon = d.slice(0, 7); goTab('sched'); }, day: d => { F.day = d; keep(viewSched); if (innerWidth < 768) $('#dayBox').scrollIntoView({ block: 'nearest' }); },
     mon: n => { if (n === '0') { F.day = today(); F.mon = F.day.slice(0, 7); } else { const x = dt(F.mon + '-01'); x.setMonth(x.getMonth() + +n); F.mon = x.toLocaleDateString('sv-SE').slice(0, 7); F.day = F.mon === today().slice(0, 7) ? today() : F.mon + '-01'; } keep(viewSched); },
@@ -1336,7 +1362,7 @@
   const LN = { S: '선행학습', M: '책임자 육성' };
   const SAW = { S: ['안전시설물', '굴착·흙막이', '비계·동바리', '양중·장비', '화기·전기', '작업통로', '보건관리', '교육·회의', '서류 관리'], M: ['현장 순찰', '팀원 소통', '리더십', '대관업무', '협력회사 소통'] };
   const LQ = { S: ['학습 주요 내용', '우리 현장 적용', '적용 결과'], M: ['순찰·면담 내용', '협의·공유 사항', '다음 방문까지 할 일'] };
-  const lead = () => admin || (council.head || {}).uid === authUser.uid;
+  const lead = () => admin || !hq() && (council.head || {}).uid === authUser.uid;
   const mentors = () => council.mentors || {};
   const mentees = () => list(council.mentees).sort((a, b) => a.batch - b.batch || CFG.order.indexOf(a.site) - CFG.order.indexOf(b.site) || a.at - b.at);
   const turnList = k => list(turns).filter(t => t.kind === k).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || CFG.order.indexOf(a.from) - CFG.order.indexOf(b.from));
@@ -1481,7 +1507,7 @@
         const date = plus(f.date.value, w * 7); if (HOL[date]) { skip.push(`${dName(date)} ${HOL[date]}`); continue; }
         const add = t => { if (!old.some(o => o.date === date && (S ? o.from === t.from : o.mid === t.mid))) out.push({ kind, date, time: f.time.value, ...t }); };
         if (S) { if (ks.length > 1) ks.forEach((k, i) => add({ from: k, to: ks[(i + 1 + step % (ks.length - 1)) % ks.length] })); }
-        else ms.forEach(m => { const i = CFG.order.indexOf(m.site), c = [1, 2, 3].map(j => CFG.order[(i + j) % 4]).filter(k => mentors()[k]), from = m.pick && mentors()[m.pick] ? m.pick : c[step % c.length]; if (from) add({ from, to: m.site, who: mentors()[from], mid: m.id, mname: m.name }); });
+        else ms.forEach(m => { const i = CFG.order.indexOf(m.site), c = CFG.order.slice(1).map((_, j) => CFG.order[(i + j + 1) % CFG.order.length]).filter(k => mentors()[k]), from = m.pick && mentors()[m.pick] ? m.pick : c[step % c.length]; if (from) add({ from, to: m.site, who: mentors()[from], mid: m.id, mname: m.name }); });
         step++;
       }
       return { out, skip };
@@ -1513,7 +1539,7 @@
     });
   }
   function headForm() {
-    const us = list(users).filter(u => u.status === 'approved').sort((a, b) => CFG.order.indexOf(a.site) - CFG.order.indexOf(b.site) || a.name.localeCompare(b.name)), h = council.head || {};
+    const us = list(users).filter(u => u.status === 'approved' && u.site !== HQ).sort((a, b) => CFG.order.indexOf(a.site) - CFG.order.indexOf(b.site) || a.name.localeCompare(b.name)), h = council.head || {};
     openDlg(html`<form id="f"><h2>운영책임자 지정</h2><p class="hint">일정을 편성하고 일지를 확인하는 사람입니다. 가입이 승인된 이용자 중에서 고릅니다.</p><label>운영책임자<select name="u"><option value="">지정하지 않음</option>${us.map(u => html`<option value="${u.id}" ${u.id === h.uid && new Raw('selected')}>${u.name} (${site(u.site).name}${u.title && ` ${u.title}`})</option>`)}</select></label>
       <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main">저장</button></div></form>`);
     onSubmit($('#f'), async d => { need(); const u = users[d.u]; await DB.update({ 'council/head': u ? { uid: d.u, name: u.name, site: u.site } : null }); dlg.close(); toast('운영책임자를 저장했습니다.'); });
@@ -1536,8 +1562,8 @@
   function watchSos() {
     if (offSos) offSos(); offSos = null; sos = null; if (!admin) mgrs = {};
     const lost = e => console.error(e);
-    const a = DB.on('sos', v => { const old = sos; sos = v || {}; if (old) sosAlert(old); render(); }, lost, chief() ? 100 : { by: 'site', eq: mySite() });
-    if (!chief()) { offSos = a; return; }
+    const a = DB.on('sos', v => { const old = sos; sos = v || {}; if (old) sosAlert(old); render(); }, lost, chief() || hq() ? 100 : { by: 'site', eq: mySite() });
+    if (!chief() && !hq()) { offSos = a; return; }
     const b = DB.on('managers', v => {
       mgrs = v || {}; render();
       /* 총괄 관리자도 자기 현장 관리자로 적어 둠: 다른 현장이 '관리자 없음'으로 보지 않게 */
@@ -1546,6 +1572,7 @@
     offSos = () => { a(); b(); };
   }
   function sosAlert(old) {
+    if (hq()) return;
     for (const s of list(sos)) {
       const o = old[s.id], n = site(s.site).name;
       if (s.site !== mySite()) {
@@ -1564,19 +1591,19 @@
       <table class="need"><thead><tr><th>필요한 지원</th><th>요청</th><th>회신 합계</th></tr></thead><tbody>${need.map(([n, q, u, g]) => html`<tr><td>${n}</td><td>${q}${u}</td><td class="${g >= q ? 'full' : 'short'}">${g}${u}</td></tr>`)}</tbody></table>
       <p class="ld">${s.place && html`<b>모일 위치: ${s.place}</b><br>`}요청 ${when(s.at)} ${person(s.site, s.byTitle, s.byName)} ${tel(s.byPhone)}
         ${s.end && html`<br>${s.end.kind === 'end' ? '상황 해제' : '지원 취소'} ${when(s.end.at)} ${person(s.site, s.end.title, s.end.name)}`}</p>
-      <ul class="help">${CFG.order.filter(k => k !== s.site).map(k => { const h = (s.help || {})[k]; return html`<li>${chip(k)} <div>${h ? html`<b>${helpText(s, h)}</b>${h.memo && html`<br>${h.memo}`}<small>${when(h.at)} ${h.title || ''} ${h.name} ${tel(h.phone)}</small>` : html`<span class="hint">${s.end ? '회신 없음' : chief() && k !== mySite() && !Object.keys(mgrs[k] || {}).length ? '지정된 관리자 없음. 전화로 연락해 주세요' : '회신 대기'}</span>`}</div></li>`; })}</ul>
-      ${!s.end && html`<div class="ac">${own ? html`${chief() && html`<button class="btn main sm" data-act="sosEnd" data-id="${s.id}">상황 해제</button>`}<button class="btn danger sm" data-act="sosCancel" data-id="${s.id}">지원 취소</button>` : html`<button class="btn ${!mine && 'main'} sm" data-act="sosHelp" data-id="${s.id}">${mine ? '지원 내용 수정' : '지원 내용 작성'}</button>`}</div>`}</li>`;
+      <ul class="help">${CFG.order.filter(k => k !== s.site).map(k => { const h = (s.help || {})[k]; return html`<li>${chip(k)} <div>${h ? html`<b>${helpText(s, h)}</b>${h.memo && html`<br>${h.memo}`}<small>${when(h.at)} ${h.title || ''} ${h.name} ${tel(h.phone)}</small>` : html`<span class="hint">${s.end ? '회신 없음' : (chief() || hq()) && k !== mySite() && !Object.keys(mgrs[k] || {}).length ? '지정된 관리자 없음. 전화로 연락해 주세요' : '회신 대기'}</span>`}</div></li>`; })}</ul>
+      ${!s.end && !hq() && html`<div class="ac">${own ? html`${chief() && html`<button class="btn main sm" data-act="sosEnd" data-id="${s.id}">상황 해제</button>`}<button class="btn danger sm" data-act="sosCancel" data-id="${s.id}">지원 취소</button>` : html`<button class="btn ${!mine && 'main'} sm" data-act="sosHelp" data-id="${s.id}">${mine ? '지원 내용 수정' : '지원 내용 작성'}</button>`}</div>`}</li>`;
   }
   function viewSos() {
-    const boss = chief();
+    const boss = chief(), see = boss || hq();
     const note = html`<div class="card"><p><b>지원 요청은 현장 관리자가 보냅니다.</b></p><p>인원이나 물자 지원이 필요하면 ${site(mySite()).name} 현장 관리자에게 바로 알려 주세요. 우리 현장이 보낸 요청은 여기에서 보고 취소할 수 있습니다.</p></div>`;
     const a = sosList(), on = a.filter(s => !s.end), old = a.filter(s => s.end), wasOpen = !!$('#sosOld[open]'), to = on.filter(s => s.site !== mySite()), my = on.filter(s => s.site === mySite());
     put($('#main'), html`<div class="mhead"><h2>SOS 지원 요청</h2>${boss && html`<button class="btn sosb" data-act="sosNew">지원 요청하기</button>`}</div>
-      ${boss ? html`<p class="hint">다른 현장 관리자에게 바로 알림이 갑니다. 현장 관리자와 우리 현장 이용자만 볼 수 있습니다. 119 신고가 필요하면 먼저 신고하세요.</p>` : note}
+      ${hq() ? html`<p class="hint">모든 현장의 지원 요청과 회신을 봅니다. 본사 담당자에게는 휴대폰 알림이 가지 않습니다.</p>` : boss ? html`<p class="hint">다른 현장 관리자에게 바로 알림이 갑니다. 현장 관리자와 우리 현장 이용자, 본사 담당자만 볼 수 있습니다. 119 신고가 필요하면 먼저 신고하세요.</p>` : note}
       ${sos === null ? html`<p class="empty" role="status">불러오는 중입니다…</p>` : html`
       ${my.length > 0 && html`<section><h3>우리 현장 요청</h3><ul class="loans">${my.map(sosCard)}</ul></section>`}
-      ${boss && html`<section><h3>다른 현장의 요청</h3>${to.length ? html`<ul class="loans">${to.map(sosCard)}</ul>` : html`<p class="empty">진행 중인 지원 요청이 없습니다.</p>`}</section>`}
-      ${!boss && !my.length && html`<p class="empty">우리 현장에서 진행 중인 지원 요청이 없습니다.</p>`}
+      ${see && html`<section><h3>${boss ? '다른 현장의 요청' : '진행 중인 요청'}</h3>${to.length ? html`<ul class="loans">${to.map(sosCard)}</ul>` : html`<p class="empty">진행 중인 지원 요청이 없습니다.</p>`}</section>`}
+      ${!see && !my.length && html`<p class="empty">우리 현장에서 진행 중인 지원 요청이 없습니다.</p>`}
       ${old.length > 0 && html`<details id="sosOld" ${wasOpen && new Raw('open')}><summary>지난 요청 ${old.length}건</summary><ul class="loans">${old.map(sosCard)}</ul></details>`}`}`);
   }
   const sosSent = (kind, id) => DB.ping(kind, id).catch(e => { console.error(e); toast('저장했지만 휴대폰 알림을 보내지 못했습니다. 전화로도 알려 주세요.', true); });
@@ -1651,16 +1678,17 @@
     const ed = editList(), news = ed.filter(e => !e.ok), old = ed.filter(e => e.ok).slice(0, 30), wasOpen = !!$('#edOld[open]');
     const all = list(users).sort((a, b) => a.site.localeCompare(b.site) || a.name.localeCompare(b.name, 'ko'));
     const info = u => html`<div class="nm"><b>${u.name}</b><span class="sub">${chip(u.site)} ${u.title}</span></div><div class="pl">사번 ${u.sabun} ${tel(u.phone)}<small>신청 ${when(u.at)}${u.okBy && ` · ${u.status === 'rejected' ? '거절' : '승인'} ${u.okBy}`}</small></div>`, lead = u => !!(mgrs[u.site] || {})[u.id];
+    const mover = u => html`<select data-move="${u.id}" aria-label="${u.name} 소속">${[...CFG.order, HQ].map(k => html`<option value="${k}" ${k === u.site && new Raw('selected')}>${k === HQ ? '본사 담당자 (보기 전용)' : site(k).name}</option>`)}</select>`;
     const w = pending(), rest = all.filter(u => u.status !== 'pending');
     put($('#main'), html`<div class="mhead"><h2>가입 승인</h2></div>
-      ${!admin && html`<p class="hint">${site(mySite()).name} 현장 관리자입니다. 우리 현장의 안전관리자와 보건관리자 가입을 승인할 수 있습니다.</p>`}
+      ${admin && html`<p class="hint">소속을 ‘본사 담당자’로 두면 모든 현장의 자료를 볼 수 있고, 등록과 수정은 할 수 없습니다.</p>`}${!admin && html`<p class="hint">${site(mySite()).name} 현장 관리자입니다. 우리 현장의 안전관리자와 보건관리자 가입을 승인할 수 있습니다.</p>`}
       <section><h3>승인 대기${w.length > 0 && html` <span class="num">${w.length}</span>`}</h3>
-      ${w.length ? html`<ul class="users">${w.map(u => html`<li>${info(u)}<div class="ac">${canOk(u) ? html`<button class="btn main sm" data-act="ok" data-id="${u.id}">승인</button><button class="btn sm" data-act="reject" data-id="${u.id}">거절</button>` : html`<span class="hint">${CFG.approver} 승인 대상</span>`}</div></li>`)}</ul>` : html`<p class="empty">기다리는 신청이 없습니다.</p>`}</section>
+      ${w.length ? html`<ul class="users">${w.map(u => html`<li>${info(u)}<div class="ac">${admin && mover(u)}${canOk(u) ? html`<button class="btn main sm" data-act="ok" data-id="${u.id}">${u.site === HQ ? '본사 담당자로 승인' : '승인'}</button><button class="btn sm" data-act="reject" data-id="${u.id}">거절</button>` : html`<span class="hint">${CFG.approver} 승인 대상</span>`}</div></li>`)}</ul>` : html`<p class="empty">기다리는 신청이 없습니다.</p>`}</section>
       ${news.length > 0 && html`<section><h3>정보를 수정한 사람 <span class="num">${news.length}</span></h3><ul class="users">${news.map(editRow)}</ul></section>`}
       <section><h3>이용자 <span class="num">${rest.filter(u => u.status === 'approved').length}</span></h3>
-      <ul class="users">${rest.map(u => !admin ? html`<li class="${u.status !== 'approved' && 'dim'}">${info(u)}<div class="ac"><span class="hint">${{ approved: '이용 중', blocked: '이용 중지', rejected: '거절' }[u.status]}</span></div></li>` : html`<li class="${u.status !== 'approved' && 'dim'}">${info(u)}<div class="ac">${lead(u) && u.id !== authUser.uid && html`<b class="lead">현장 관리자</b>`}
-        <select data-move="${u.id}" aria-label="${u.name} 소속 현장">${CFG.order.map(k => html`<option value="${k}" ${k === u.site && new Raw('selected')}>${site(k).name}</option>`)}</select>
-        ${u.id === authUser.uid ? html`<span class="hint">총괄 관리자</span>` : u.status === 'approved' ? html`<button class="btn sm" data-act="${lead(u) ? 'mgrOff' : 'mgrOn'}" data-id="${u.id}">${lead(u) ? '관리자 권한 해제' : '관리자 권한 부여'}</button><button class="btn sm" data-act="userEdit" data-id="${u.id}">정보 수정</button><button class="btn sm" data-act="block" data-id="${u.id}">이용 중지</button>` : html`<span class="hint">${u.status === 'blocked' ? '이용 중지' : '거절함'}</span><button class="btn sm" data-act="ok" data-id="${u.id}">승인</button><button class="btn danger sm" data-act="erase" data-id="${u.id}">정보 삭제</button>`}</div></li>`)}</ul></section>
+      <ul class="users">${rest.map(u => !admin ? html`<li class="${u.status !== 'approved' && 'dim'}">${info(u)}<div class="ac"><span class="hint">${{ approved: '이용 중', blocked: '이용 중지', rejected: '거절' }[u.status]}</span></div></li>` : html`<li class="${u.status !== 'approved' && 'dim'}">${info(u)}<div class="ac">${lead(u) && u.id !== authUser.uid && html`<b class="lead">현장 관리자</b>`}${u.site === HQ && html`<b class="lead">본사 담당자</b>`}
+        ${mover(u)}
+        ${u.id === authUser.uid ? html`<span class="hint">총괄 관리자</span>` : u.status === 'approved' ? html`${u.site !== HQ && html`<button class="btn sm" data-act="${lead(u) ? 'mgrOff' : 'mgrOn'}" data-id="${u.id}">${lead(u) ? '관리자 권한 해제' : '관리자 권한 부여'}</button>`}<button class="btn sm" data-act="userEdit" data-id="${u.id}">정보 수정</button><button class="btn sm" data-act="block" data-id="${u.id}">이용 중지</button>` : html`<span class="hint">${u.status === 'blocked' ? '이용 중지' : '거절함'}</span><button class="btn sm" data-act="ok" data-id="${u.id}">승인</button><button class="btn danger sm" data-act="erase" data-id="${u.id}">정보 삭제</button>`}</div></li>`)}</ul></section>
       ${old.length > 0 && html`<details id="edOld" ${wasOpen && new Raw('open')}><summary>지난 정보 수정 내역 ${old.length}건</summary><ul class="users">${old.map(editRow)}</ul></details>`}`);
   }
   async function setUser(id, status, m) {
@@ -1671,10 +1699,14 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 35;   // sw.js 의 CACHE 번호와 같게
+  const VER = 36;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
-    const ls = loanList(), s = mySite(), stat = [
+    const ls = loanList(), s = mySite(), stat = hq() ? [
+      ['등록된 자재', list(items).length, '종', 'mine'],
+      ['대여 중', ls.filter(isOut).length, '건', 'loans'],
+      ['승인·인계 대기', ls.filter(l => l.status === 'req' || l.status === 'ok').length, '건', 'loans'],
+      ['기한 경과', ls.filter(late).length, '건', 'loans']] : [
       ['등록한 자재', list(items).filter(i => i.site === s).length, '종', 'mine'],
       ['대여', ls.filter(l => l.from === s && isOut(l)).length, '건', 'loans'],
       ['차용', ls.filter(l => l.to === s && isOut(l)).length, '건', 'loans'],
@@ -1684,16 +1716,16 @@
       <div class="mine">
         <section class="pcard s${s}">
           <div class="pname"><b>${me.name}</b> <span>${me.title || '직책 없음'}</span></div>
-          <p class="psite">${site(s).full}${admin ? ' · 총괄 관리자' : mgr && ' · 현장 관리자'}</p>
+          <p class="psite">${site(s).full}${admin ? ' · 총괄 관리자' : mgr ? ' · 현장 관리자' : hq() && ' 담당자 · 보기 전용'}</p>
           <dl class="kv"><dt>사번</dt><dd>${me.sabun}</dd><dt>휴대폰</dt><dd>${me.phone || '없음'}</dd></dl>
           <div class="ac"><button class="btn sm" data-act="myEdit">연락처·직책 수정</button><button class="btn sm" data-act="myPw">비밀번호 변경</button></div>
         </section>
-        <section class="pbox"><h3>우리 현장 현황</h3>
+        <section class="pbox"><h3>${hq() ? '전체 현장 현황' : '우리 현장 현황'}</h3>
           <div class="stats">${stat.map(([t, n, u, to]) => html`<button data-act="${to === 'mine' ? 'mine' : 'toLoans'}" class="${t === '기한 경과' && n > 0 && 'warn'}"><span>${t}</span><b>${n}<small>${u}</small></b></button>`)}</div></section>
         <section class="pbox"><h3>휴대폰 앱·알림 <small class="sub" style="display:inline">등록 기기 ${devs}대 · 버전 ${VER}</small></h3>
-          <div class="line"><span>알림 <small>${pushBusy ? '다른 메뉴로 옮겨도 계속 진행됩니다' : push ? '대여 요청이 오면 울립니다' : half ? '앱을 열어 둘 때만 울립니다' : denied ? '이 기기 설정에서 막혀 있습니다' : '꺼져 있으면 긴급 요청을 놓칩니다'}</small></span>${pushBusy ? html`<b role="status">등록 중…</b>` : push ? html`<b class="on">켜짐</b>` : half ? html`<button class="btn sm" data-act="reload">새로고침</button>` : html`<button class="btn sm ${!denied && 'main'}" data-act="${denied || (IOS && !installed()) || !('Notification' in window) ? 'howNotify' : 'notify'}">${denied || (IOS && !installed()) ? '켜는 방법' : '알림 켜기'}</button>`}</div>
+          ${!hq() && html`<div class="line"><span>알림 <small>${pushBusy ? '다른 메뉴로 옮겨도 계속 진행됩니다' : push ? '대여 요청이 오면 울립니다' : half ? '앱을 열어 둘 때만 울립니다' : denied ? '이 기기 설정에서 막혀 있습니다' : '꺼져 있으면 긴급 요청을 놓칩니다'}</small></span>${pushBusy ? html`<b role="status">등록 중…</b>` : push ? html`<b class="on">켜짐</b>` : half ? html`<button class="btn sm" data-act="reload">새로고침</button>` : html`<button class="btn sm ${!denied && 'main'}" data-act="${denied || (IOS && !installed()) || !('Notification' in window) ? 'howNotify' : 'notify'}">${denied || (IOS && !installed()) ? '켜는 방법' : '알림 켜기'}</button>`}</div>`}
           ${pushErr && !push && !pushBusy && html`<p class="err" role="alert">${pushErr}</p>`}
-          ${SAM && !push && !pushBusy && html`<div class="line"><span>삼성 인터넷 사용 중 <small>알림이 안 켜지면 Chrome으로 여세요</small></span>${toChrome()}</div>`}
+          ${SAM && !push && !pushBusy && !hq() && html`<div class="line"><span>삼성 인터넷 사용 중 <small>알림이 안 켜지면 Chrome으로 여세요</small></span>${toChrome()}</div>`}
           <div class="line"><span>앱 설치 <small>홈 화면에서 바로 엽니다</small></span>${installed() ? html`<b class="on">설치됨</b>` : html`<button class="btn sm" data-act="${installEvt ? 'install' : 'howInstall'}">${installEvt ? '설치' : '설치 방법'}</button>`}</div></section>
       </div>`);
   }
@@ -1727,8 +1759,8 @@
   /* ===== 누름 처리 ===== */
   const ACT = {
     ...PLAN_ACT, ...LEARN_ACT,
-    reload: () => location.reload(), myEdit, myPw, howInstall, howNotify: () => how('알림 켜는 방법', notifyBox()), toLoans: () => { F.loan = 'open'; goTab('loans'); }, mine: () => { F.site = mySite(); goTab('items'); },
-    bulk: () => bulkForm(admin && F.site !== 'all' && !draft ? F.site : ''), add: () => itemForm(null, admin && F.site !== 'all' ? F.site : ''), edit: id => itemForm(id), move: moveForm, hist, place: () => { placing = !placing; spotKey = null; if (placing && !(admin && F.map !== 'all')) F.map = mySite(); viewMap(); }, spots: () => { spotKey = null; spotList(); },
+    reload: () => location.reload(), myEdit, myPw, howInstall, howNotify: () => how('알림 켜는 방법', notifyBox()), toLoans: () => { F.loan = 'open'; goTab('loans'); }, mine: () => { F.site = hq() ? 'all' : mySite(); goTab('items'); },
+    bulk: () => bulkForm(admin && F.site !== 'all' && !draft ? F.site : ''), add: () => itemForm(null, admin && F.site !== 'all' ? F.site : ''), edit: id => itemForm(id), move: moveForm, hist, place: () => { placing = !placing; spotKey = null; if (placing && !(admin && F.map !== 'all')) F.map = mySite(); if (placing && off(F.map) && !photos[F.map]) { placing = false; toast('현장 전경사진을 먼저 등록해야 자리를 표시할 수 있습니다. 자재 등록은 ‘자재’에서 할 수 있습니다.', true); } viewMap(); }, spots: () => { spotKey = null; spotList(); },
     fit: id => fitForm(id), spotMove: id => { placing = id; F.map = id.split('|')[0]; viewMap(); scrollTo(0, 0); }, layer: id => { layer = id; placing = false; viewMap(); },
     mgrOn: async id => { await DB.update({ [`managers/${users[id].site}/${id}`]: true }); DB.ping('mgr', id).catch(() => {}); toast(`${users[id].name} 님에게 ${site(users[id].site).name} 관리자 권한을 부여했습니다.`); },
     mgrOff: async id => { await DB.update({ [`managers/${users[id].site}/${id}`]: null }); toast('관리자 권한을 해제했습니다.'); }, csv, print: () => window.print(), borrow, borrowNew: () => borrow(), sosNew, sosHelp, sosEnd: id => sosEnd(id, 'end'), sosCancel: id => sosEnd(id, 'cancel'), lend, give, deny: id => deny(id), done,
@@ -1751,7 +1783,7 @@
     if (d.spot) return showSpot(+d.spot);
     if (d.led) { F.led = d.led; F.ledM = ''; return viewLedger(); }
     if (d.loan) { F.loan = d.loan; return viewLoans(); }
-    if (d.focus) { F.map = d.focus; spotKey = null; if (d.focus !== 'all' && d.focus !== (typeof placing === 'string' ? placing.split('|')[0] : admin ? d.focus : mySite())) placing = false; viewMap(); return $(`[data-focus="${d.focus}"]`).focus(); }
+    if (d.focus) { F.map = d.focus; spotKey = null; if (d.focus === 'all' && off(typeof placing === 'string' ? placing.split('|')[0] : spotSite())) placing = false; if (d.focus !== 'all' && d.focus !== (typeof placing === 'string' ? placing.split('|')[0] : admin ? d.focus : mySite())) placing = false; viewMap(); return $(`[data-focus="${d.focus}"]`).focus(); }
     if (!ACT[d.act]) return;
     b.disabled = true;
     try { await ACT[d.act](d.id, b); } catch (x) { toast(x.say || why(x), true); if (!x.say) console.error(x); }
@@ -1765,7 +1797,7 @@
     if (e.target.matches('[data-hdate]')) { if (e.target.value) { F.hd = e.target.value; keep(viewHaz); } return; }
     const id = e.target.dataset.move; if (!id) return;
     const v = e.target.value; e.target.blur();
-    try { await DB.update({ [`users/${id}/site`]: v, [`managers/${users[id].site}/${id}`]: null }); toast(`${site(v).name} 소속으로 바꿨습니다. 현장 관리자 권한은 다시 부여해야 합니다.`); } catch (x) { toast(why(x), true); }
+    try { await DB.update({ [`users/${id}/site`]: v, [`managers/${users[id].site}/${id}`]: null, ...((council.head || {}).uid === id && { 'council/head': v === HQ ? null : { ...council.head, site: v } }) }); toast(v === HQ ? `본사 담당자로 지정했습니다. ${users[id].status === 'approved' ? '모든 자료를 볼 수 있고 수정은 할 수 없습니다.' : '승인하면 모든 자료를 볼 수 있습니다.'}` : `${site(v).name} 소속으로 바꿨습니다. 현장 관리자 권한은 다시 부여해야 합니다.`); } catch (x) { toast(why(x), true); }
     render();
   });
 
