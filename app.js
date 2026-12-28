@@ -508,18 +508,17 @@
   let draft = null;
   const BK = ['name', 'cat', 'qty', 'unit', 'place', 'memo'], BH = ['자재 이름', '구분', '수량', '단위', '보관 위치', '메모'], BMAX = 200;
   const BRE = { name: /이름|품명|자재명|품목|물품|^자재$/, cat: /구분|분류/, qty: /수량|개수/, unit: /단위/, place: /위치|장소/, memo: /메모|비고/ };
-  function cells(t, sep = '\t', nl = ' ') {
+  function cells(t) {
     const rows = [[]]; let c = '', q = false; t = t.replace(/\r\n?/g, '\n');
     const end = () => { rows[rows.length - 1].push(c.trim()); c = ''; };
     for (let i = 0; i < t.length; i++) {
       const x = t[i];
-      if (q) { if (x !== '"') c += x === '\n' ? nl : x; else if (t[i + 1] === '"') { c += x; i++; } else q = false; }
+      if (q) { if (x !== '"') c += x === '\n' ? ' ' : x; else if (t[i + 1] === '"') { c += x; i++; } else q = false; }
       else if (x === '"' && !c) q = true;
-      else if (x === sep) end(); else if (x === '\n') { end(); rows.push([]); } else c += x;
+      else if (x === '\t') end(); else if (x === '\n') { end(); rows.push([]); } else c += x;
     }
     end(); return rows.filter(r => r.some(Boolean));
   }
-  window.sheetCells = cells;   // xlsx.js의 CSV 읽기에서 씀
   function parseBulk(t) {
     const a = cells(t); let ix = Object.fromEntries(BK.map((k, n) => [k, n]));
     if (a.length && a[0].some(x => BRE.name.test(x)) && a[0].some(x => BRE.qty.test(x))) { const h = a.shift(); ix = Object.fromEntries(BK.map(k => [k, h.findIndex(x => BRE[k].test(x))])); }   // 제목 줄이 있으면 열 순서는 상관없음
@@ -1130,10 +1129,9 @@
       <dl class="hd">${[['유해위험요인', 'risk'], ['감소대책', 'plan'], ['작업지휘자', 'lead'], ['점검자', 'check'], ['안전감시단', 'watch'], ['사용 장비', 'equip']].map(([t, k]) => h[k] && html`<dt>${t}</dt><dd>${lines(h[k]).map(x => html`<p>${x}</p>`)}</dd>`)}<dt>등록</dt><dd>${when(h.at)} ${h.byName}</dd></dl>
       ${(canEdit(h) || h.x != null) && html`<div class="ac left"><button class="btn sm" data-act="hazMap" data-id="${h.id}">${h.x == null ? '위치 표시' : '위치 보기'}</button>${canEdit(h) && html`<button class="btn sm" data-act="hazEdit" data-id="${h.id}">수정·삭제</button>`}</div>`}</details></li>`;
     put($('#main'), html`<div class="mhead"><h2>고위험작업</h2><div class="ac"><button class="btn sm" data-act="hday" data-id="-1" aria-label="이전 날">◀</button><input type="date" class="hdate" data-hdate aria-label="날짜" value="${d}"><button class="btn sm" data-act="hday" data-id="1" aria-label="다음 날">▶</button>${viewPick()}</div></div>
-      <div class="ac left hbtn"><button class="btn main" data-act="hazAdd">+ 작업 추가</button><button class="btn" data-act="hazCopy">이전 작업 불러오기</button><button class="btn" data-act="hazBulk">엑셀로 등록</button><button class="btn" data-act="hazCsv">엑셀 저장</button><button class="btn" data-act="print">현황표 인쇄</button></div>
+      <div class="ac left hbtn"><button class="btn main" data-act="hazAdd">+ 작업 추가</button><button class="btn" data-act="hazCopy">이전 작업 불러오기</button></div>
       <div class="hlist">${busy ? html`<p class="empty" role="status">불러오는 중입니다…</p>` : !a.length ? html`<p class="empty">${dName(d)}에 등록된 고위험작업이 없습니다. ‘작업 추가’로 등록하거나 ‘이전 작업 불러오기’로 가져오세요.</p>` : CFG.order.filter(k => a.some(h => h.site === k)).map(k => { const g = a.filter(h => h.site === k); return html`<section class="box"><h3>${chip(k)} <small>${g.length}건 · ${g.reduce((s, h) => s + h.people, 0)}명</small></h3><ul class="hz">${g.map(row)}</ul></section>`; })}
-      ${a.length > 0 && html`<p class="hint">줄을 누르면 유해위험요인과 감소대책이 펼쳐집니다.</p>`}</div>
-      <div class="prt"><h1>고위험작업 현황표</h1><p>${dName(d)} · ${F.view === 'all' ? '전체 현장' : site(F.view).full} · ${a.length}건 ${a.reduce((s, h) => s + h.people, 0)}명</p><table><thead><tr><th>현장</th>${HH.map(h => html`<th>${h}</th>`)}</tr></thead><tbody>${a.map(h => html`<tr><td>${site(h.site).name}</td>${HK.map(k => html`<td>${k === 'risk' || k === 'plan' ? lines(h[k]).map(x => html`<p>${x}</p>`) : h[k]}</td>`)}</tr>`)}</tbody></table></div>`);
+      ${a.length > 0 && html`<p class="hint">줄을 누르면 유해위험요인과 감소대책이 펼쳐집니다.</p>`}</div>`);
   }
   function hazForm(id, st, kept) {
     const src = id && Object.values(hz).map(x => (x.v || {})[id]).find(Boolean); if (id && !src) return;
@@ -1176,7 +1174,7 @@
       await DB.update({ ['hazards/' + (id || DB.key())]: v, ...Object.fromEntries(day.map(([x, t]) => [`hazards/${x.id}/tone`, t])) }); F.hd = d.date; dlg.close(); toast('저장했습니다.'); if (tab === 'hw') viewHaz();
     });
   }
-  /* 지도 색: 한 현장의 같은 날 작업을 서로 다르게(같은 업체라도 따로). 저장값 tone은 TONE의 번호, 없으면(엑셀 등록·예전 작업) 안 쓰는 색을 차례로 씀 */
+  /* 지도 색: 한 현장의 같은 날 작업을 서로 다르게(같은 업체라도 따로). 저장값 tone은 TONE의 번호, 없으면(예전 작업) 안 쓰는 색을 차례로 씀 */
   const TONE = [['노랑', '#FFC400'], ['하늘', '#3CC8FF'], ['분홍', '#FF6EB4'], ['연두', '#A8E600'], ['주황', '#FF7A00'], ['연보라', '#C79BFF'], ['흰색', '#FFFFFF'], ['청록', '#1FE0B0']];
   function tonesOf(k, d) {
     const a = list(hazOf(d) || {}).filter(h => h.site === k).sort((p, q) => p.at - q.at), m = new Map(), has = t => [...m.values()].includes(t);
@@ -1287,129 +1285,13 @@
       await DB.update(Object.fromEntries(b.map(h => ['hazards/' + DB.key(), hazRow({ ...h, date: to, tone: keep(h) })]))); dlg.close(); toast(`${b.length}건을 가져왔습니다.`);
     });
   }
-  /* 엑셀 파일이나 붙여 넣은 표로 여러 건 등록. 제목 줄의 이름으로 열을 찾으므로 순서는 상관없음 */
-  const HBMAX = 200;
-  const HR = [['watch', /감시/], ['equip', /장비/], ['people', /인원/], ['time', /시간|시각/], ['lead', /지휘|책임자|관리감독/], ['check', /점검|확인자/], ['plan', /대책|조치/], ['type', /구분|종류|공종|유형/], ['risk', /위험요인|위험요소|유해위험$|^위험$/], ['co', /업체|협력사|회사/], ['place', /위치|장소|구간/], ['name', /작업명|작업내용|세부작업|공사명|^(고위험)?작업$/], ['date', /작업일자?$|^일자$|^날짜$|작업날짜/], ['site', /^현장(명|구분)?$|^단지/]];
-  const HW = [['항타기', /항타|천공/], ['고소작업', /고소|달비계|외벽/], ['비계·거푸집', /비계|거푸집|동바리|갱폼/], ['콘크리트 타설', /타설|펌프카/], ['해체·철거', /해체|철거/], ['화기작업', /화기|용접|용단/], ['밀폐공간', /밀폐|맨홀|정화조|저수조/], ['양중', /양중|인양|크레인|리프트/], ['전기작업', /전기|활선/], ['중장비', /장비|굴착기|굴삭기|지게차|덤프/], ['굴착', /굴착|터파기|흙막이/]];
-  /* 표에 적힌 구분: 목록의 이름으로 맞추고, 맞는 것이 없으면 적은 그대로 씀. 비어 있으면 작업명으로 짐작 */
-  const hazType = (x, name) => { if (HT[x]) return x; const by = s => (HW.find(([, r]) => r.test(s)) || [])[0]; return x ? by(x) || Object.keys(HT).find(t => x.length > 1 && t.includes(x)) || x : by(name) || '기타'; };
-  function hazTime(x) {
-    if (/종일|전일|주간/.test(x)) return '종일'; if (/야간/.test(x)) return '야간'; if (/오전/.test(x) && /오후/.test(x)) return '종일';
-    if (/오전/.test(x)) return '오전'; if (/오후/.test(x)) return '오후';
-    const h = [...x.matchAll(/(\d{1,2})\s*(?::\s*\d{2}|시)/g)].map(m => +m[1]); if (h.length < 2) return '종일';
-    return h[0] >= 18 ? '야간' : h[0] >= 12 ? '오후' : h[1] <= 12 && h[1] > h[0] ? '오전' : '종일';
-  }
-  const realDay = s => /^20\d\d-\d\d-\d\d$/.test(s) && dt(s).toLocaleDateString('sv-SE') === s;
-  /* 엑셀 날짜 번호, 2026-12-28, 26.12.28, 12/28, 12월 28일(월). 모르는 모양이면 '' */
-  function hazDate(x, d0, d1904) {
-    let y, m, d, a; x = x.trim(); const iso = (p, q, r) => `${p}-${String(q).padStart(2, '0')}-${String(r).padStart(2, '0')}`;
-    if (/^\d{5}(\.\d+)?$/.test(x)) return new Date((Math.floor(+x) - 25569 + (d1904 ? 1462 : 0)) * 864e5).toISOString().slice(0, 10);
-    if ((a = x.match(/^(\d{4})(\d\d)(\d\d)$/)) || (a = x.match(/^(?:(\d{4}|\d{2})[\s./\-년]+)?(\d{1,2})[\s./\-월]+(\d{1,2})[\s.일]*(?:\(?[월화수목금토일](?:요일)?\)?)?(?:\s*\d{1,2}:\d{2}(?::\d{2})?)?$/))) [, y, m, d] = a; else return '';
-    if (y) return realDay(iso(y.length === 2 ? '20' + y : y, m, d)) ? iso(y.length === 2 ? '20' + y : y, m, d) : '';
-    return [-1, 0, 1].map(n => iso(+d0.slice(0, 4) + n, m, d)).filter(realDay).sort((p, q) => Math.abs(dt(p) - dt(d0)) - Math.abs(dt(q) - dt(d0)))[0] || '';   // 연도가 없으면 가장 가까운 해
-  }
-  const siteOf = x => { const n = x.replace(/\s/g, ''), m = n.match(/([789])(?:단지|블록|BL)?$/i); return CFG.order.find(k => n === k || n === site(k).name || n === site(k).full) || (/용현|학익|부지조성|인프라/.test(n) ? 'I' : m ? m[1] : ''); };
-  const headOf = r => { const ix = {}; r.forEach((x, i) => { const n = x.replace(/\([^)]*\)/g, '').replace(/[^0-9A-Za-z가-힣]/g, ''), h = n && n.length <= 15 && HR.find(([, re]) => re.test(n)); if (h && !(h[0] in ix)) ix[h[0]] = i; }); return 'name' in ix && Object.keys(ix).length >= 4 ? ix : null; };
-  /* 표 → 고위험작업 줄. 제목 줄이 없으면 null (붙여 넣은 표는 양식 순서로 읽음) */
-  function hazTable(t, s, d0, loose) {
-    let n = t.rows.slice(0, 30).findIndex(headOf), ix = n < 0 ? null : headOf(t.rows[n]);
-    if (!ix) { if (!loose) return null; const k = t.rows.length && hazDate(t.rows[0][0] || '', d0) ? ['date', ...HK] : HK; ix = Object.fromEntries(k.map((x, i) => [x, i])); }
-    let day = d0, where = s;
-    return t.rows.slice(n + 1).filter(r => !headOf(r)).map(r => {
-      const g = Object.fromEntries(HR.map(([k]) => [k, (r[ix[k]] || '').trim()])); if (!['name', 'place', 'co', 'risk', 'plan'].some(k => g[k])) return null;
-      if (g.date) day = hazDate(g.date, d0, t.d1904); if (g.site) where = siteOf(g.site);   // 날짜·현장을 비운 줄은 윗줄과 같음
-      const p = g.people.match(/^\D*(\d+)(?:\.0+)?\D*$/), type = hazType(g.type, g.name);
-      return { ...g, date: day, site: where, type, time: hazTime(g.time), people: p ? p[1] : '' };
-    }).filter(Boolean);
-  }
-  /* 버튼을 누르면 양식을 바로 받음. 받아 둔 양식을 아직 올리지 않았으면 다시 받지 않음(등록하면 풀림) */
-  const FORMK = 'hazForm:';
-  function hazBulk() {
-    const fk = FORMK + authUser.uid; let had = false; try { had = !!localStorage.getItem(fk); } catch (e) {}
-    const mark = v => { try { v ? localStorage.setItem(fk, '1') : localStorage.removeItem(fk); } catch (e) {} };
-    let s = hazSite(), rows = [], sheets = [], seq = 0; const mine = CFG.order.filter(k => canEdit({ site: k }));
-    openDlg(html`<form id="f" class="bulk hbk" novalidate><h2>엑셀로 등록</h2>
-      <div class="two">${admin ? html`<label>현장<select id="fs">${mine.map(k => html`<option value="${k}" ${k === s && new Raw('selected')}>${site(k).name}</option>`)}</select></label>` : html`<div class="fx"><span>현장</span>${chip(s)}</div>`}<label>작업일 <small>(표에 없을 때)</small><input type="date" id="d0" value="${F.hd}" required></label></div>
-      <p class="hint" id="fmsg" role="status">${had ? '받아 둔 양식에 적어 저장한 뒤 올려 주세요. 새로 받으려면 ‘엑셀 양식 받기’를 누르세요.' : '엑셀 양식을 받았습니다. 내려받은 ‘고위험작업_양식’ 파일에 적어 저장한 뒤 올려 주세요.'}</p>
-      <div class="ups2"><a class="btn" id="fdl" href="hazard-form.xlsx" download="고위험작업_양식.xlsx">엑셀 양식 받기</a><label class="btn main up">작성한 엑셀 올리기<input type="file" id="xf" accept=".xlsx,.xlsm,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"></label></div>
-      <p class="hint">올리면 바로 등록됩니다. 틀린 줄이 있으면 등록하지 않고 빨갛게 알려 줍니다.</p>
-      <details class="pst"><summary>표를 복사해 붙여 넣기</summary><textarea id="bp" rows="3" aria-label="표 붙여 넣기" placeholder="엑셀에서 표를 복사해 붙여 넣으세요"></textarea></details>
-      <label id="shw" hidden>시트<select id="sh"></select></label><div id="sumr" class="bh" role="status"></div><ul id="cl" class="hz"></ul>
-      <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main" hidden>등록</button></div></form>`);
-    $('#fdl').addEventListener('click', () => mark(true)); if (!had) $('#fdl').click();
-    const f = $('#f'), err = $('.err', f), box = $('#cl'), go = f.querySelector('[type=submit]');
-    const key = v => [v.site, v.date, v.time, v.name, v.place, v.co].map(x => String(x || '').trim()).join('|');
-    const days = () => [...new Set(rows.map(v => v.date).filter(Boolean))], ready = () => days().every(d => hazOf(d) !== null);
-    function check() {
-      const have = new Set(days().flatMap(d => list(hazOf(d) || {})).map(key)), seen = new Set();
-      rows.forEach(v => { const k = key(v); v.bad = !v.site ? '현장 이름을 확인해 주세요.' : !canEdit(v) ? `${site(v.site).name} 작업은 그 현장에서 등록합니다. 이 줄을 빼 주세요.` : !realDay(v.date) ? '작업일을 확인해 주세요.' : hazBad(hazRow(v)) || (have.has(k) ? '이미 등록된 작업입니다. 이 줄을 빼 주세요.' : seen.has(k) ? '위에 같은 작업이 있습니다. 이 줄을 빼 주세요.' : ''); seen.add(k); });
-    }
-    const head = (v, i) => html`${TI(v.type)}<span><b>${i + 1}. ${v.name || '(작업명 없음)'}</b><small class="m">${realDay(v.date) ? dName(v.date) : '작업일 없음'} · ${admin && v.site && site(v.site).name + ' · '}${hazMeta({ ...v, place: v.place || '위치 없음', co: v.co || '업체 없음', people: v.people || '?' })}</small><small class="m warn">${v.bad}</small></span>`;
-    const opt = (a, x, t = y => y) => a.map(o => html`<option value="${o}" ${o === x && new Raw('selected')}>${t(o)}</option>`);
-    const body = v => { const I = (k, t, a = '') => html`<label>${t}<input data-k="${k}" value="${v[k]}" maxlength="${HMAX[k] || 10}" ${new Raw(a)}></label>`; return html`<div class="hf">
-      ${(admin || !canEdit(v)) && html`<label>현장<select data-k="site">${!mine.includes(v.site) && html`<option value="">고르세요</option>`}${opt(mine, v.site, k => site(k).name)}</select></label>`}
-      ${I('date', '작업일', 'type="date"')}<label>시간<select data-k="time">${opt(TIMES, v.time)}</select></label><label>구분<select data-k="type">${typeOpts(v.type)}</select><input data-k="type2" value="${HT[v.type] ? '' : v.type}" maxlength="${TYMAX}" placeholder="예: 방수작업" aria-label="구분 직접 입력" ${HT[v.type] && v.type !== '기타' && new Raw('hidden')}></label>${I('people', '인원', 'type="number" min="1" max="999" inputmode="numeric"')}
-      ${I('name', '작업명')}${I('place', '작업 위치')}${I('co', '협력업체')}${I('lead', '작업지휘자')}${I('check', '점검자')}${I('watch', '안전감시단')}${I('equip', '사용 장비')}
-      ${[['risk', '유해위험요인'], ['plan', '감소대책']].map(([k, t]) => html`<label class="w">${t}<textarea data-k="${k}" rows="3">${v[k]}</textarea></label>`)}
-      <button type="button" class="btn sm" data-rm>이 줄 빼기</button></div>`; };
-    /* 고치는 동안 입력칸을 잃지 않게 제목만 다시 그림 */
-    function marks() {
-      check(); const n = rows.filter(v => v.bad).length;
-      [...box.children].forEach((li, i) => { put($('summary', li), head(rows[i], i)); li.classList.toggle('bad', !!rows[i].bad); });
-      put($('#sumr'), rows.length ? html`<span><b>${rows.length}건</b>을 읽었습니다. ${n ? html`<b class="warn">${n}건은 고치거나 빼 주세요.</b>` : ready() ? '내용을 확인한 뒤 등록하세요.' : '이미 등록된 작업인지 확인하는 중입니다…'}</span>${n > 0 && html`<button type="button" class="btn sm" id="rmb">빨간 줄 모두 빼기</button>`}` : '');
-      go.textContent = `${rows.length}건 등록`; go.hidden = !rows.length;
-    }
-    function show(a) {
-      const over = a.length - HBMAX; rows = a.slice(0, HBMAX); err.textContent = over > 0 ? `한 번에 ${HBMAX}건까지입니다. 뒤의 ${over}건은 넣지 못했으니 나누어 올려 주세요.` : '';
-      if (days().length > 62) { rows = []; err.textContent = '작업일이 62일을 넘습니다. 기간을 나누어 올려 주세요.'; }
-      put(box, rows.map(() => html`<li><details><summary></summary></details></li>`)); marks();
-      [...box.children].forEach((li, i) => { if (rows[i].bad && i < 200) li.firstChild.open = true; });
-      const me_ = ++seq, t0 = Date.now(); (function wait() { if (me_ !== seq || !f.isConnected || ready() && Date.now() - t0 > 100) { if (me_ === seq && f.isConnected) marks(); return; } if (Date.now() - t0 < 15e3) setTimeout(wait, 150); })();
-    }
-    const d0 = () => $('#d0').value || today(), pick = i => show(hazTable(sheets[i], s, d0()));
-    async function load(file) {
-      const me_ = ++seq; err.textContent = ''; $('#shw').hidden = true; rows = []; put(box, ''); put($('#sumr'), '파일을 읽는 중입니다…');
-      try {
-        const a = await readSheets(file); if (me_ !== seq || !f.isConnected) return;
-        const ok = a.filter(x => !/예시|작성.?방법/.test(x.name)).map(x => [x, hazTable(x, s, d0())]).filter(x => x[1]);
-        if (!ok.length) throw say('표의 제목 줄을 찾지 못했습니다. ‘작업명, 작업 위치, 협력업체, 인원, 유해위험요인, 감소대책’이 한 줄에 있는지 확인하거나 ‘엑셀 양식 받기’의 양식을 써 주세요.');
-        sheets = ok.filter(x => x[1].length).map(x => x[0]); if (!sheets.length) throw say('제목 줄 아래에 적힌 작업이 없습니다. 내용을 적어 저장한 뒤 다시 올려 주세요.');
-        put($('#sh'), sheets.map((x, i) => html`<option value="${i}">${x.name}</option>`)); $('#shw').hidden = sheets.length < 2; pick(0);
-        /* 시트가 하나이고 틀린 줄이 없으면 바로 등록. 아니면 사람이 보고 누름 */
-        if (sheets.length > 1 || err.textContent) return; const my = seq, t0 = Date.now();
-        do await new Promise(r => setTimeout(r, 200)); while (!ready() && my === seq && f.isConnected && Date.now() - t0 < 15e3);
-        if (my !== seq || !f.isConnected) return; marks(); if (ready() && !rows.some(v => v.bad)) go.click();
-      } catch (x) { if (me_ !== seq || !f.isConnected) return; sheets = []; marks(); err.textContent = x.say || '파일을 읽지 못했습니다. 표를 복사해 붙여 넣어 주세요.'; if (!x.say) console.error(x); }
-    }
-    const paste = () => { const t = $('#bp').value; sheets = [{ rows: cells(t, '\t', '\n') }]; $('#shw').hidden = true; show(hazTable(sheets[0], s, d0(), true)); };
-    const again = () => { if ($('#bp').value.trim()) paste(); else if (sheets.length) pick(+$('#sh').value || 0); };
-    $('#xf').onchange = e => { const x = e.target.files[0]; e.target.value = ''; if (x) { $('#bp').value = ''; load(x); } };
-    $('#sh').onchange = e => pick(+e.target.value); $('#bp').oninput = paste; $('#d0').onchange = again; if ($('#fs')) $('#fs').onchange = e => { s = e.target.value; again(); };
-    box.addEventListener('toggle', e => { const d = e.target, li = d.parentNode, v = rows[[...box.children].indexOf(li)]; if (d.open && v && !$('.hf', d)) d.insertAdjacentHTML('beforeend', esc(body(v))); }, true);
-    for (const n of ['input', 'change']) box.addEventListener(n, e => { const k = e.target.dataset.k; if (!k) return; const v = rows[[...box.children].indexOf(e.target.closest('li'))]; if (k === 'type' || k === 'type2') { const l = e.target.closest('label'), a = l.children[0], b = l.children[1]; b.hidden = a.value !== '기타'; v.type = typeOf({ type: a.value, type2: b.value }); if (k === 'type' && n === 'change' && !b.hidden) b.focus(); } else v[k] = e.target.value; if (n === 'change') marks(); });
-    f.addEventListener('click', e => {
-      if (e.target.closest('[data-rm]')) { const li = e.target.closest('li'); rows.splice([...box.children].indexOf(li), 1); li.remove(); marks(); err.textContent = ''; }
-      if (e.target.id === 'rmb') { [...box.children].forEach((li, i) => { if (rows[i].bad) li.remove(); }); rows = rows.filter(v => !v.bad); marks(); err.textContent = ''; }
-    });
-    onSubmit(f, async () => {
-      need(); if (!rows.length) throw say('먼저 엑셀 파일을 고르거나 표를 붙여 넣어 주세요.');
-      for (let i = 0; i < 50 && !ready(); i++) await new Promise(r => setTimeout(r, 200));
-      if (!ready()) throw say('이미 등록된 작업인지 확인하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.');
-      marks(); const n = rows.filter(v => v.bad).length;
-      if (n) { const li = $('.bad', box); li.firstChild.open = true; li.scrollIntoView({ block: 'center' }); throw say(`${n}건을 고치거나 빼 주세요. 아직 아무것도 등록하지 않았습니다.`); }
-      const a = days().sort(), c = rows.length;
-      await DB.update(Object.fromEntries(rows.map(v => ['hazards/' + DB.key(), hazRow(v)]))); seq++; mark(false); F.hd = a.includes(F.hd) ? F.hd : a[0]; dlg.close();
-      toast(`${admin && new Set(rows.map(v => v.site)).size === 1 ? site(rows[0].site).name + ' ' : ''}${c}건을 등록했습니다.${a.length > 1 ? ` 작업일은 ${dName(a[0])}부터 ${dName(a[a.length - 1])}까지입니다.` : ` 작업일은 ${dName(a[0])}입니다.`}`); if (tab === 'hw') viewHaz();
-    });
-  }
   const PLAN_ACT = {
     menu: () => openDlg(html`<div class="how"><h2>전체 메뉴</h2>${[[GROUP, TABS().filter(([k]) => inner(k))], ['', TABS().filter(([k]) => !inner(k))]].map(([h, a]) => html`${h && html`<h3>${h}</h3>`}<div class="menu ${h && 'm4'}">${a.map(([k, t]) => html`<button type="button" data-go="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${t}${counts()[k] ? html`<b class="cnt">${counts()[k]}</b>` : ''}</button>`)}</div>`)}<button type="button" class="btn" data-close>닫기</button></div>`),
     nowV: k => { F.view = F.view === k ? 'all' : k; keep(viewDash); },
     dayGo: d => { F.day = d; F.mon = d.slice(0, 7); goTab('sched'); }, day: d => { F.day = d; keep(viewSched); if (innerWidth < 768) $('#dayBox').scrollIntoView({ block: 'nearest' }); },
     mon: n => { if (n === '0') { F.day = today(); F.mon = F.day.slice(0, 7); } else { const x = dt(F.mon + '-01'); x.setMonth(x.getMonth() + +n); F.mon = x.toLocaleDateString('sv-SE').slice(0, 7); F.day = F.mon === today().slice(0, 7) ? today() : F.mon + '-01'; } keep(viewSched); },
     evAdd: d => evForm(null, d), evEdit: id => evForm(id),
-    hday: n => { F.hd = plus(F.hd, +n); keep(viewHaz); }, hazAdd: () => hazForm(), hazToday: () => { F.hd = today(); hazForm(); }, hazEdit: id => hazForm(id), hazSee: id => { openHz.add(id); F.hd = today(); goTab('hw'); }, hazCopy, hazBulk, hazMap,
-    hazCsv: () => saveCsv(`고위험작업_${F.view === 'all' ? '전체' : site(F.view).name}_${F.hd}.csv`, [['작업일', '현장', ...HH], ...hazList(F.hd).map(h => [h.date, site(h.site).name, ...HK.map(k => h[k])])]),
+    hday: n => { F.hd = plus(F.hd, +n); keep(viewHaz); }, hazAdd: () => hazForm(), hazToday: () => { F.hd = today(); hazForm(); }, hazEdit: id => hazForm(id), hazSee: id => { openHz.add(id); F.hd = today(); goTab('hw'); }, hazCopy, hazMap,
   };
 
   /* ===== SOS 지원 요청 =====
@@ -1559,7 +1441,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 33;   // sw.js 의 CACHE 번호와 같게
+  const VER = 34;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = [
