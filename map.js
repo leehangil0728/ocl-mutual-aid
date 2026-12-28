@@ -22,7 +22,7 @@
     const id = 'mv' + (++seq), g = window.GEO;
     const ph = opt.photo, all = ph ? { x: 0, y: 0, w: 1000, h: 1000 * ph.h / ph.w } : FULL;
     let v = ph ? { ...all } : box(opt.focus || 'all'), pins = opt.pins || [], areas = opt.areas || [];
-    const still = opt.still;   // 대시보드: 움직이지 않는 지도. 화면을 넘길 때 걸리지 않게 함
+    const still = opt.still; let big = false;   // 대시보드: 버튼이나 두 손가락으로 확대하기 전에는 화면 넘기기를 막지 않음
     el.classList.add('map');
     el.innerHTML = (ph ? `<svg role="group" aria-label="현장 전경사진" style="aspect-ratio:${ph.w}/${ph.h}"><image href="${ph.img}" width="${all.w}" height="${all.h}" preserveAspectRatio="none"/><g class="mv-top"></g></svg>` : `
       <svg role="group" aria-label="7·8·9단지와 용현학익1블럭부지조성공사 부지 위치도">
@@ -34,9 +34,9 @@
         <path d="${g.I}" fill="none" stroke="${COLOR.I}" stroke-width="3" vector-effect="non-scaling-stroke"/>
         ${[7, 8, 9].map(k => `<path d="${g[k]}" fill="${COLOR[k]}" fill-opacity=".22" stroke="${COLOR[k]}" stroke-width="3" vector-effect="non-scaling-stroke"/>`).join('')}
         <g class="mv-area"></g><g class="mv-top"></g>
-      </svg>`) + (still ? '' : `
-      <div class="mv-zoom"><button type="button" data-z=".67" aria-label="확대">+</button><button type="button" data-z="1.5" aria-label="축소">−</button></div>`);
-    const svg = el.querySelector('svg'), top = el.querySelector('.mv-top'), zone = el.querySelector('.mv-area');
+      </svg>`) + `
+      <div class="mv-zoom"><button type="button" data-z=".67" aria-label="확대">+</button><button type="button" data-z="1.5" aria-label="축소">−</button></div>`;
+    let base = v.w; const svg = el.querySelector('svg'), top = el.querySelector('.mv-top'), zone = el.querySelector('.mv-area');
 
     function clamp() {
       v.w = Math.min(all.w, Math.max(160, v.w)); v.h = v.w * all.h / all.w;
@@ -70,6 +70,7 @@
     function zoom(f, cx, cy) {
       const w = Math.min(all.w, Math.max(160, v.w * f)); f = w / v.w;
       v = { x: cx - (cx - v.x) * f, y: cy - (cy - v.y) * f, w, h: v.h * f };
+      if (still) { big = v.w < base - 1; svg.style.touchAction = big ? 'none' : 'pan-y'; svg.style.cursor = big ? 'grab' : 'default'; }
       draw();
     }
     svg.addEventListener('keydown', e => {
@@ -77,12 +78,8 @@
       if (p && opt.onPin && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); opt.onPin(+p.dataset.i); }
     });
     new ResizeObserver(draw).observe(svg);
-    const api = { focus(k) { v = box(k); draw(); }, setPins(p, a) { pins = p; areas = a || []; draw(); } };
-    if (still) {
-      svg.style.touchAction = 'auto'; svg.style.cursor = 'default';
-      svg.addEventListener('click', e => { const p = e.target.closest('.mv-pin'); if (p && opt.onPin) opt.onPin(+p.dataset.i); });
-      return api;
-    }
+    const api = { focus(k) { v = box(k); base = v.w; draw(); }, setPins(p, a) { pins = p; areas = a || []; draw(); } };
+    if (still) { svg.style.touchAction = 'pan-y'; svg.style.cursor = 'default'; }
     const P = new Map(); let moved = 0, gap = 0, hit = null;
     svg.addEventListener('pointerdown', e => {
       if (!P.size) { moved = 0; hit = e.target.closest('.mv-pin'); }
@@ -98,7 +95,7 @@
         const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
         if (gap) zoom(gap / d, ...toMap({ clientX: (a[0] + b[0]) / 2, clientY: (a[1] + b[1]) / 2 }));
         gap = d;
-      } else if (moved > 6) {
+      } else if (moved > 6 && (!still || big)) {
         const k = v.w / svg.clientWidth; v.x -= dx * k; v.y -= dy * k; draw();
       }
     });
@@ -108,7 +105,7 @@
       else if (opt.onPick) opt.onPick(...toMap(e).map(Math.round));
     };
     svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
-    svg.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.2 : .83, ...toMap(e)); }, { passive: false });
+    svg.addEventListener('wheel', e => { if (still && !big && !e.ctrlKey) return; e.preventDefault(); zoom(e.deltaY > 0 ? 1.2 : .83, ...toMap(e)); }, { passive: false });
     el.querySelector('.mv-zoom').addEventListener('click', e => {
       const z = e.target.dataset.z; if (z) zoom(+z, v.x + v.w / 2, v.y + v.h / 2);
     });

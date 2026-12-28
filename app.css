@@ -284,3 +284,13 @@ i.tn { display: inline-block; width: 12px; height: 12px; margin-right: 5px; bord
 .leg { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 14px; } .leg:empty { display: none; }
 .tones input:disabled + .tn { opacity: .28; background-image: linear-gradient(135deg, transparent 46%, #000 46%, #000 54%, transparent 54%); cursor: not-allowed; }
 .leg small { color: var(--sub, #595959); }
+/* 학습·육성 */
+.headl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .headl b { color: var(--ink); } .lbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.days { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); } @media (min-width: 900px) { .days { grid-template-columns: repeat(2, minmax(0, 1fr)); } #main > .seg:has([data-act=lk]) { max-width: 420px; } }
+.nextd { border-left: 3px solid var(--hot); } .rows em.good { color: #1c7a3d; }
+.stp { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; background: var(--line); border: 1px solid var(--line); } .stp li { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: #fff; } .stp li > b { flex: none; font-size: 24px; color: var(--hot); } .stp strong, .stp small { display: block; } @media (min-width: 768px) { .stp { grid-template-columns: repeat(3, 1fr); } }
+.rot { overflow-x: auto; } .rot .need { width: auto; min-width: 100%; } .rot th, .rot td { text-align: center !important; } .rot tr > :first-child { position: sticky; left: 0; background: #fff; text-align: left !important; white-space: nowrap; } .rot td small { display: block; } .rot td button { min-width: 64px; min-height: 44px; border: 0; background: none; font-weight: 600; font-size: 14px; } .rot td i { font-style: normal; color: #1c7a3d; margin-left: 3px; } .rot .on { background: var(--accbg); }
+.saws { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin: 0; padding: 0; border: 0; } .saws legend { padding: 0; margin-bottom: 4px; } .saws .check { min-height: 40px; align-items: center; font-weight: 400; } .saw { display: flex; flex-wrap: wrap; gap: 6px; }
+.pics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .pics:empty { display: none; } .pics img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: var(--bg); } .pics .btn { width: 100%; margin-top: 4px; }
+.pv { display: grid; gap: 6px; padding: 12px; background: var(--bg); font-size: 14px; } .how .hd { margin: 0; }
+dialog:has(.mapbig) { width: min(1080px, calc(100vw - 16px)); } .mapbig .map svg { max-height: 68dvh; aspect-ratio: auto; height: min(68dvh, 108vw); }
