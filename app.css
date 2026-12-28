@@ -305,3 +305,12 @@ dialog:has(.mapbig) { width: min(1080px, calc(100vw - 16px)); } .mapbig .map svg
   .mapg { --mh: clamp(520px, calc(100dvh - 250px), 1000px); } .mp .map { height: 100%; } .mp .map svg { height: 100%; position: absolute; inset: 0; } .mapg:not(.all) .mp { height: var(--mh); }
   .mapg.all { height: var(--mh); grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; } .mapg.all:has(.mpS .map) { grid-template-rows: minmax(0, 1.3fr) minmax(0, 1fr); } .mapg.all .mpC { grid-row: 1 / -1; }
 }
+/* 게이트 표지 */
+.mv-gate[role=button] { cursor: pointer; } .mv-gate:focus-visible { outline: 3px solid #212121; outline-offset: 2px; }
+.gk { display: inline-block; min-width: 28px; padding: 1px 6px; font-style: normal; font-size: 13px; font-weight: 700; line-height: 1.5; text-align: center; color: #fff; background: var(--ink, #212121); }
+.gk.s7 { background: #1E78D2; }
+.gk.s8 { background: #00875F; }
+.gk.s9 { background: #CF2E2E; }
+.gk.sI { background: #7B1FA2; }
+.gk.sS { background: #A65300; }
+.gl { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; } .gl button { min-height: 44px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 4px; background: #fff; text-align: left; } .gl span { color: var(--sub); font-size: 15px; }

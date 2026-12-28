@@ -18,12 +18,13 @@
   /* opt: only['7','8','9'] 또는 ['I']면 그 부지만 떼어서 보임. fit이면 비율을 고정하지 않고 칸을 가득 채움(높이는 CSS)
      photo{img,w,h}가 있으면 현장 전경사진(가로 1000 기준 좌표), 없으면 항공 위치도
      focus(처음 볼 현장), hide(이름표를 뺄 현장: 자리를 찍을 때 가리지 않게), pins[{x,y,n,site,label}], onPin(i), onPick(x,y)
+     gates[{x,y,name,site}], onGate(i): 게이트. 현장 색 네모 표지. 지도가 작게 보일 때는 G1처럼 줄여 적음
      areas[{a, site, c, t, p, col}]: a = 'all' | [x1,y1,x2,y2](옛 네모) | [x,y,x,y,x,y,…](점을 이은 모양). c면 찍는 중이라 점선과 모서리 점으로 보임. t는 p 자리에 적는 이름. col은 협력업체 색(핀도 같음, 핀에 없으면 현장 색) */
   window.MapView = function (el, opt) {
     if (!opt.photo && MapView.load) MapView.load();   // 배경 사진은 승인된 사람만 DB에서 받음
     const id = 'mv' + (++seq), g = window.GEO;
     const ph = opt.photo, only = opt.only, on = k => !only || only.includes(k), all = ph ? { x: 0, y: 0, w: 1000, h: 1000 * ph.h / ph.w } : only && !on('I') ? REG : FULL;
-    let v = ph || only ? { ...all } : box(opt.focus || 'all'), pins = opt.pins || [], areas = opt.areas || [];
+    let v = ph || only ? { ...all } : box(opt.focus || 'all'), pins = opt.pins || [], areas = opt.areas || [], gates = opt.gates || [];
     const still = opt.still, fit = opt.fit; let big = false, home = fit, W = all.w;   // 대시보드: 버튼이나 두 손가락으로 확대하기 전에는 화면 넘기기를 막지 않음
     el.classList.add('map');
     el.innerHTML = (ph ? `<svg role="group" aria-label="현장 전경사진" ${fit ? '' : `style="aspect-ratio:${ph.w}/${ph.h}"`}><image href="${ph.img}" width="${all.w}" height="${all.h}" preserveAspectRatio="none"/><g class="mv-area"></g><g class="mv-top"></g></svg>` : `
@@ -69,10 +70,15 @@
         const s = key[0];
         const t = s === 'I' ? ['용현학익1블럭', '부지조성공사'] : [CFG.sites[s].name], w = Math.max(...t.map(x => x.length)) * 14 + 16;
         return `<g ${at(...LABEL[key])} pointer-events="none"><rect x="${-w / 2}" y="-13" width="${w}" height="${8 + t.length * 18}" rx="4" fill="#fff" stroke="${COLOR[s]}" stroke-width="2"/>${t.map((x, i) => `<text y="${5 + i * 18}" text-anchor="middle" font-size="14" font-weight="700" fill="${COLOR[s]}">${x}</text>`).join('')}</g>`;
+      }).join('') + gates.map((q, i) => {
+        const t = gateText(q, k), w = [...t].reduce((n, c) => n + (c > '\u00ff' ? 13 : 8), 12);
+        return `<g ${at(q.x, q.y)} class="mv-gate" ${opt.onGate ? `role="button" tabindex="0" data-i="${i}"` : 'pointer-events="none"'}><title></title><rect x="${-Math.max(w, 40) / 2}" y="-34" width="${Math.max(w, 40)}" height="40" fill="transparent"/><path d="M0 0L-6-9H${-w / 2}V-30H${w / 2}V-9H6Z" fill="${COLOR[q.site]}" stroke="#fff" stroke-width="2" stroke-linejoin="round" paint-order="stroke"/><text y="-15" text-anchor="middle" font-size="13" font-weight="700" fill="#fff"></text></g>`;
       }).join('') + pins.map((p, i) =>
         `<g ${at(p.x, p.y)} class="mv-pin" ${opt.onPin ? `role="button" tabindex="0" data-i="${i}"` : ''}><title></title><circle r="22" fill="transparent"/><path d="M0 0C-5-8-14-13-14-24a14 14 0 1 1 28 0C14-13 5-8 0 0Z" fill="${p.col || COLOR[p.site]}" stroke="${p.col && p.col !== '#212121' ? '#212121' : '#fff'}" stroke-width="2.5"/><text y="-19" text-anchor="middle" font-size="13" font-weight="700" fill="${p.col && p.col !== '#212121' ? '#212121' : '#fff'}">${p.n || ''}</text></g>`).join('');
+      top.querySelectorAll('.mv-gate').forEach((e, i) => { const q = gates[i]; e.querySelector('title').textContent = `${CFG.sites[q.site].name} ${q.name}`; e.querySelector('text').textContent = gateText(q, k); });
       top.querySelectorAll('.mv-pin').forEach((e, i) => { e.querySelector('title').textContent = pins[i].label || ''; });
     }
+    const gateText = (q, k) => ph || k <= 1.05 ? q.name : MapView.gate(q.name);
     const toMap = e => {
       const r = svg.getBoundingClientRect();
       return [v.x + (e.clientX - r.left) / r.width * v.w, v.y + (e.clientY - r.top) / r.height * v.h];
@@ -86,13 +92,14 @@
     svg.addEventListener('keydown', e => {
       const p = e.target.closest('.mv-pin');
       if (p && opt.onPin && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); opt.onPin(+p.dataset.i); }
+      const q = e.target.closest('.mv-gate'); if (q && opt.onGate && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); opt.onGate(+q.dataset.i); }
     });
     new ResizeObserver(draw).observe(svg);
-    const api = { focus(k) { v = box(k); base = v.w; draw(); }, setPins(p, a) { pins = p; areas = a || []; draw(); } };
+    const api = { focus(k) { v = box(k); base = v.w; draw(); }, setPins(p, a, q) { pins = p; areas = a || []; if (q) gates = q; draw(); } };
     if (still) { svg.style.touchAction = 'pan-y'; svg.style.cursor = 'default'; }
-    const P = new Map(); let moved = 0, gap = 0, hit = null;
+    const P = new Map(); let moved = 0, gap = 0, hit = null, hitG = null;
     svg.addEventListener('pointerdown', e => {
-      if (!P.size) { moved = 0; hit = e.target.closest('.mv-pin'); }
+      if (!P.size) { moved = 0; hit = e.target.closest('.mv-pin'); hitG = e.target.closest('.mv-gate'); }
       P.set(e.pointerId, [e.clientX, e.clientY]); gap = 0;
       svg.setPointerCapture(e.pointerId);
     });
@@ -112,6 +119,7 @@
     const up = e => {
       if (!P.delete(e.pointerId) || P.size || e.type !== 'pointerup' || moved > 6) return;
       if (hit && opt.onPin) opt.onPin(+hit.dataset.i);
+      else if (hitG && opt.onGate) opt.onGate(+hitG.dataset.i);
       else if (opt.onPick) opt.onPick(...toMap(e).map(Math.round));
     };
     svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
@@ -122,4 +130,5 @@
     return api;
   };
   MapView.mid = mid;
+  MapView.gate = n => { const m = /\d+(-\d+)?/.exec(n); return m ? 'G' + m[0] : [...n].slice(0, 3).join(''); };   // 1번 게이트 → G1
 })();

@@ -34,7 +34,7 @@
   let me = null, admin = false, authUser = null, signing = false;
   let items = {}, loans = null, users = {}, offs = [], reg = null, installEvt = null, map = null;
   let noPhoto = false, edits = null, logs = null, offLog = null, placing = false;   // placing: true=새 위치, '현장|위치'=그 위치 옮기기
-  let mgr = false, mgrs = {}, offUsers = null, photos = {}, photoWait = {}, fits = {}, layer = 'photo', byItem = {}, held = {};   // held: 승인했지만 아직 건네지 않은 수량
+  let mgr = false, mgrs = {}, offUsers = null, photos = {}, photoWait = {}, fits = {}, gates = {}, gateAt = null, layer = 'photo', byItem = {}, held = {};   // held: 승인했지만 아직 건네지 않은 수량
   let sos = null, offSos = null;
   let tab = 'dash', connected = true, everConnected = false;
   const F = { site: 'all', cat: '', q: '', loan: 'open', map: 'all', led: '', ledM: '', ledQ: '', view: 'all', mon: '', day: '', hd: '', lk: 'S', lm: '', dm: 'hw' };
@@ -172,7 +172,7 @@
   }
 
   /* 로그인 상태가 바뀔 때마다 여기서 시작 */
-  function reset() { offs.forEach(f => f()); offs = []; items = {}; loans = null; users = {}; MapView.load = null; MapView.src = ''; me = null; admin = false; map = null; edits = null; placing = false; if (offSos) offSos(); offSos = null; sos = null; if (offLog) offLog(); offLog = null; logs = null; F.led = ''; if (offUsers) offUsers(); offUsers = null; mgr = false; mgrs = {}; photos = {}; photoWait = {}; fits = {}; byItem = {}; held = {}; draft = null; events = null; hz = {}; council = {}; turns = null; tlogs = {}; openHz.clear(); }
+  function reset() { offs.forEach(f => f()); offs = []; items = {}; loans = null; users = {}; MapView.load = null; MapView.src = ''; me = null; admin = false; map = null; edits = null; placing = false; if (offSos) offSos(); offSos = null; sos = null; if (offLog) offLog(); offLog = null; logs = null; F.led = ''; if (offUsers) offUsers(); offUsers = null; mgr = false; mgrs = {}; photos = {}; photoWait = {}; fits = {}; gates = {}; gateAt = null; byItem = {}; held = {}; draft = null; events = null; hz = {}; council = {}; turns = null; tlogs = {}; openHz.clear(); }
   function enter(u) {
     reset(); authUser = u;
     if (dlg.open) dlg.close();
@@ -202,6 +202,7 @@
     offs.push(DB.on('loans', v => { const prev = loans; loans = v || {}; byItem = {}; held = {}; loanList().forEach(l => { if (!l.itemId) return; if (given(l)) (byItem[l.itemId] = byItem[l.itemId] || []).push(l); else if (l.status === 'ok') held[l.itemId] = (held[l.itemId] || 0) + l.okQty; }); if (prev) watch(prev); render(); }, lost, 2000));
     // shortcut: 최근 등록한 일정 1,000건만 읽음. 더 쌓이면 달별로 나눌 것
     offs.push(DB.on('siteFit', v => { fits = {}; for (const k in v || {}) { const t = fitOf(v[k].f); if (t) fits[k] = t; } if (tab === 'map' && $('#mapbox')) drawPins(); }, e => console.error(e)));
+    offs.push(DB.on('gates', v => { gates = v || {}; if (tab === 'map' && $('#mapbox')) drawPins(); if (tab === 'dash' && $('#dMaps')) drawDash(); }, e => console.error(e)));
     offs.push(DB.on('events', v => { events = v || {}; render(); }, e => { console.error(e); events = {}; }, 1000));
     offs.push(DB.on('council', v => { council = v || {}; render(); }, lost));
     offs.push(DB.on('turns', v => { turns = v || {}; render(); }, e => { console.error(e); turns = {}; }, 1000));
@@ -339,7 +340,7 @@
     draw(true);
   }
   function render() { if ($('#main')) draw(false); }
-  function goTab(t) { tab = t; placing = false; if (t !== 'map') spotKey = null; draw(true); scrollTo(0, 0); }
+  function goTab(t) { tab = t; placing = false; gateAt = null; if (t !== 'map') spotKey = null; draw(true); scrollTo(0, 0); }
 
   const counts = () => ({ loans: todo().length, sos: sosTodo().length, learn: Object.values(learnTodo()).reduce((s, n) => s + n, 0), admin: pending().filter(canOk).length + editList().filter(e => !e.ok).length });
   function draw(fresh) {
@@ -673,19 +674,54 @@
       res(photos[k]); if (tab === 'map' && F.map === k && $('#mapbox')) viewMap(); if (tab === 'dash' && off(k) && $('#dMaps')) keep(viewDash);
     }, e => { console.error(e); photos[k] = null; res(null); })));
   }
+  /* ----- 게이트: 현장 관리자가 자기 현장 것을 등록. 대시보드와 자재 위치도에 현장 색으로 나옴 ----- */
+  const gateList = k => list(gates[k]).map(g => ({ ...g, site: k })).sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }));
+  const gatesOn = (ks, ph) => ks.flatMap(gateList).flatMap(g => { const c = pos(ph, g, g.site); return c && off(g.site) === !!(off(g.site) && ph) ? [{ ...g, x: c[0], y: c[1] }] : []; });
+  const gateSave = (k, id, g) => DB.update({ [`gates/${k}/${id}`]: { name: g.name, use: g.use || null, x: g.x ?? null, y: g.y ?? null, px: g.px ?? null, py: g.py ?? null, at: DB.now(), byName: me.name } });
+  const gateTip = c => c.x == null && !off(F.map) ? ' ‘전체’와 대시보드에도 나오게 하려면 ‘전체 지도와 맞추기’를 하거나 ‘항공 위치도’에서도 자리를 지정해 주세요.' : '';
+  function gateForm(k, id, c) {
+    const g = id && (gates[k] || {})[id], names = gateList(k).filter(x => x.id !== id).map(x => x.name); let n = 1; while (names.includes(n + '번 게이트')) n++;
+    openDlg(html`<form id="f"><h2>게이트 ${g ? '수정' : '등록'}</h2><p>${chip(k)}</p>
+      <label>게이트 이름<input name="name" maxlength="12" required value="${g ? g.name : n + '번 게이트'}" placeholder="예: 1번 게이트"></label>
+      <label>용도 <small>(선택)</small><input name="use" maxlength="30" value="${g && g.use}" placeholder="예: 덤프 진출, 보행자 출입"></label>
+      <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main">저장</button></div></form>`);
+    onSubmit($('#f'), async d => {
+      need(); const name = d.name.trim(); if (!name) throw say('게이트 이름을 적어 주세요.'); if (names.includes(name)) throw say('같은 이름의 게이트가 이미 있습니다.');
+      const v = { ...g, ...c, name, use: d.use.trim() }; await gateSave(k, id || DB.key(), v);
+      gateAt = null; dlg.close(); viewMap(); toast(`‘${name}’ 저장했습니다.${gateTip(v)}`);
+    });
+  }
+  function gateCard(k, id) {
+    const g = (gates[k] || {})[id]; if (!g) return; const own = tab === 'map' && canPhoto(k);
+    openDlg(html`<div class="how"><h2>${g.name}</h2><p>${chip(k)}</p>${g.use && html`<p>용도: ${g.use}</p>`}<p class="hint">${when(g.at)} ${g.byName} 등록</p>
+      ${own && html`<button type="button" class="btn" id="gMove">위치 옮기기</button><button type="button" class="btn" id="gEdit">이름·용도 수정</button><button type="button" class="btn" id="gDel">삭제</button>`}<button type="button" class="btn" data-close>닫기</button></div>`);
+    if (!own) return;
+    $('#gMove').onclick = () => { dlg.close(); if (off(k) && !photos[k]) return toast('현장 전경사진이 있어야 자리를 지정할 수 있습니다.', true); gateAt = { site: k, id }; placing = false; F.map = k; viewMap(); scrollTo(0, 0); };
+    $('#gEdit').onclick = () => gateForm(k, id);
+    $('#gDel').onclick = () => {
+      openDlg(html`<form id="f"><h2>게이트 삭제</h2><p>${chip(k)} <b>${g.name}</b></p><p>위치도와 대시보드에서 없어지며 되돌릴 수 없습니다.</p><p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>취소</button><button type="submit" class="btn main">삭제</button></div></form>`);
+      onSubmit($('#f'), async () => { need(); await DB.update({ [`gates/${k}/${id}`]: null }); dlg.close(); toast('게이트를 삭제했습니다.'); });
+    };
+  }
+  async function pickGate(c) {
+    const { site: k, id } = gateAt; if (!id) return gateForm(k, null, c);
+    const g = (gates[k] || {})[id]; if (!g) { gateAt = null; return viewMap(); }
+    try { need(); await gateSave(k, id, { ...g, ...c }); gateAt = null; viewMap(); toast(`${g.name} 위치를 옮겼습니다.${gateTip({ ...g, ...c })}`); } catch (x) { toast(x.say || why(x), true); }
+  }
   const spotSite = () => admin && F.map !== 'all' ? F.map : mySite();   // 새 위치를 넣을 현장
   function viewMap() {
-    const k = F.map, pk = k === 'all' ? mySite() : k, ph = nowPhoto(), none = off(k) && !ph; if (k !== 'all') photoOf(k);
+    const k = F.map, pk = k === 'all' ? mySite() : k, ph = nowPhoto(), none = off(k) && !ph; if (k !== 'all') photoOf(k); if (gateAt && gateAt.site !== k) gateAt = null;
     put($('#main'), html`<div class="mhead"><h2>자재 위치도</h2>${!hq() && html`<button class="btn main" data-act="place">${placing ? '취소' : '위치도에 자재 등록'}</button>`}</div>
       ${placing && html`<p class="note" role="status">${placing === true ? `${site(spotSite()).name} 자재가 있는 자리를 누르세요. ${admin ? '이미 있는' : '우리 현장'} 핀을 누르면 그 위치에 물품을 더합니다.` : `‘${placing.split('|')[1]}’의 새 자리를 누르세요.`}</p>`}
+      ${gateAt && html`<p class="note" role="status">${site(gateAt.site).name} ${gateAt.id ? `${gates[gateAt.site][gateAt.id].name}의 새` : '게이트가 있는'} 자리를 누르세요. +를 눌러 확대하면 정확합니다.</p>`}
       <div class="seg" role="group" aria-label="볼 현장">${['all', ...CFG.order].map(x => html`<button data-focus="${x}" aria-pressed="${k === x}">${x === 'all' ? '전체' : nameW(x)}</button>`)}</div>
       ${(k !== 'all' && photos[k] || canPhoto(pk)) && html`<div class="mbar">${k !== 'all' && photos[k] && !off(k) && html`<div class="seg" role="group" aria-label="배경">${[['photo', '전경사진'], ['air', '항공 위치도']].map(([x, n]) => html`<button data-act="layer" data-id="${x}" aria-pressed="${layer === x}">${n}</button>`)}</div>`}
-        ${canPhoto(pk) && html`<label class="btn sm up">${site(pk).name} 전경사진 ${photos[pk] ? '교체' : '등록'}<input type="file" id="phf" accept="image/*"></label>`}${ph && !off(k) && canPhoto(k) && html`<button class="btn sm" data-act="fit" data-id="${k}">전체 지도와 ${fits[k] ? '다시 ' : ''}맞추기</button>`}</div>`}
+        ${canPhoto(pk) && html`<button class="btn sm" data-act="gateAdd" data-id="${pk}">${gateAt ? '게이트 표시 취소' : k === 'all' ? `${site(pk).name} 게이트 등록` : '게이트 등록'}</button>`}${canPhoto(pk) && html`<label class="btn sm up">${site(pk).name} 전경사진 ${photos[pk] ? '교체' : '등록'}<input type="file" id="phf" accept="image/*"></label>`}${ph && !off(k) && canPhoto(k) && html`<button class="btn sm" data-act="fit" data-id="${k}">전체 지도와 ${fits[k] ? '다시 ' : ''}맞추기</button>`}</div>`}
       ${admin && noPhoto && html`<div class="note"><b>항공 위치도 사진이 아직 없습니다</b><p>‘관리자용’ 폴더의 위치도_사진.jpg를 올리면 승인된 이용자에게만 보입니다.</p><label class="btn main sm up">사진 올리기<input type="file" id="mapf" accept="image/jpeg"></label></div>`}
       <div class="mapwrap"><div><div id="mapbox"></div>${ph && html`<p class="hint">${site(k).name} 전경사진 · ${when(ph.at)} ${ph.byName} 등록</p>`}</div><section id="spot" aria-live="polite"></section></div>`);
     if (none) put($('#mapbox'), noMap(k));
-    map = none ? { setPins() {} } : MapView($('#mapbox'), { focus: k, photo: ph, onPick: (x, y) => placing && pickSpot(unpos(ph, x, y, placing === true ? spotSite() : placing.split('|')[0])),
-      onPin: n => !placing ? showSpot(n) : placing !== true ? toast('핀이 없는 빈 자리를 눌러 주세요.', true) : canEdit(spots[n]) ? spotForm(spots[n]) : showSpot(n) });
+    map = none ? { setPins() {} } : MapView($('#mapbox'), { focus: k, photo: ph, onGate: i => gateAt || placing ? toast('게이트가 없는 빈 자리를 눌러 주세요.', true) : gateCard(gateOn[i].site, gateOn[i].id), onPick: (x, y) => gateAt ? pickGate(unpos(ph, x, y, k)) : placing && pickSpot(unpos(ph, x, y, placing === true ? spotSite() : placing.split('|')[0])),
+      onPin: n => gateAt ? toast('핀이 없는 빈 자리를 눌러 주세요.', true) : !placing ? showSpot(n) : placing !== true ? toast('핀이 없는 빈 자리를 눌러 주세요.', true) : canEdit(spots[n]) ? spotForm(spots[n]) : showSpot(n) });
     if ($('#mapf')) $('#mapf').onchange = e => {
       const r = new FileReader(), f = e.target.files[0]; if (!f) return;
       if (f.size > 2e6) return toast('사진이 너무 큽니다. 2MB 이하로 올려 주세요.', true);
@@ -705,13 +741,14 @@
   }
   async function photoForm(k, file) {
     let p; try { p = await shrink(file); } catch (x) { console.error(x); return toast('이 사진은 열 수 없습니다. JPG나 PNG 사진으로 올려 주세요.', true); }
-    const pins = list(items).some(i => i.site === k && i.px != null);
+    const pins = [...list(items).filter(i => i.site === k), ...gateList(k)].some(i => i.px != null);
     openDlg(html`<form id="f"><h2>전경사진 ${photos[k] ? '교체' : '등록'}</h2><p>${chip(k)}</p><img class="prev" src="${p.img}" alt="올릴 전경사진 미리보기">
       <p class="hint">승인된 이용자만 볼 수 있습니다.${photos[k] && ' 지금 사진은 새 사진으로 바뀌며 되돌릴 수 없습니다.'}${pins && ' 표시한 핀은 사진의 같은 자리에 남으니, 등록 후 핀 위치를 확인해 주세요.'}</p>
       <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>취소</button><button type="submit" class="btn main">${photos[k] ? '교체' : '등록'}</button></div></form>`);
     onSubmit($('#f'), async () => {
       need(); await photoOf(k); /* 맞춤 값은 옛 사진 것이라 지움. '전체'에 나오던 자리는 그대로 남게 적어 둠 */
       const keep = {}; if (fits[k]) list(items).filter(i => i.site === k && i.px != null).forEach(i => { const c = both(k, i); Object.assign(keep, at(i.id, { x: c.x, y: c.y })); });
+      if (fits[k]) gateList(k).filter(g => g.px != null).forEach(({ id, site: _, ...g }) => { const c = both(k, g); keep[`gates/${k}/${id}`] = { ...g, x: c.x, y: c.y, at: DB.now(), byName: me.name }; });
       await DB.update({ ['siteMap/' + k]: { ...p, at: DB.now(), byName: me.name }, ...keep, ...(fits[k] && { ['siteFit/' + k]: null }) });
       F.map = k; layer = 'photo'; dlg.close(); viewMap(); toast(off(k) ? '전경사진을 등록했습니다. 이제 사진 위에 위치를 표시할 수 있습니다.' : '전경사진을 등록했습니다. ‘전체 지도와 맞추기’를 한 번 해 두면 자재가 ‘전체’에서도 제자리에 나옵니다.');
     });
@@ -721,7 +758,7 @@
     const m = {}, key = placing; list(items).filter(i => i.site + '|' + i.place === key).forEach(i => Object.assign(m, at(i.id, c)));
     try { need(); await DB.update(m); placing = false; spotKey = key; viewMap(); toast('위치를 옮겼습니다.'); } catch (x) { toast(x.say || why(x), true); }
   }
-  let spots = [], spotKey = null, lost = [];
+  let spots = [], spotKey = null, lost = [], gateOn = [];
   function spotsOf(v, ph) {
     const g = {}, no = {};
     for (const i of list(items)) {
@@ -740,20 +777,22 @@
     return { spots: a_, lost: gone };
   }
   function drawPins() {
-    ({ spots, lost } = spotsOf(F.map, nowPhoto()));
-    map.setPins(spots.map(s => ({ ...s, n: s.a.length, label: `${site(s.site).name} ${s.place}${s.auto ? '' : ` 자재 ${s.a.length}종`}` })));
+    ({ spots, lost } = spotsOf(F.map, nowPhoto())); gateOn = gatesOn(F.map === 'all' ? CFG.order : [F.map], nowPhoto());
+    map.setPins(spots.map(s => ({ ...s, n: s.a.length, label: `${site(s.site).name} ${s.place}${s.auto ? '' : ` 자재 ${s.a.length}종`}` })), [], gateOn);
     const n = spots.findIndex(s => s.key === spotKey);
     n >= 0 ? showSpot(n) : spotList();
   }
   /* 핀을 고르지 않았을 때: 위치마다 물품과 수량 */
   function spotList() {
     const goods = s => s.a.slice(0, s.auto ? 5 : 99).map(i => `${i.name} ${free(i)}${i.unit}`).join(', ') + (s.auto && s.a.length > 5 ? ` 외 ${s.a.length - 5}종` : '');
-    const rest = F.map !== 'all' ? lost : [], far = F.map === 'all' ? CFG.order.filter(off).map(k => [k, list(items).filter(i => i.site === k).length]).filter(x => x[1]) : [], none = off(F.map) && !nowPhoto();
+    const gl = (F.map === 'all' ? CFG.order : [F.map]).flatMap(gateList), rest = F.map !== 'all' ? lost : [], far = F.map === 'all' ? CFG.order.filter(off).map(k => [k, list(items).filter(i => i.site === k).length]).filter(x => x[1]) : [], none = off(F.map) && !nowPhoto();
     put($('#spot'), html`${spots.length ? html`<h3>위치별 물품·수량</h3><ul class="spots">${spots.map((s, n) => html`<li><button data-spot="${n}">${chip(s.site)} <b>${s.place}</b><span>${goods(s)}</span></button></li>`)}</ul>`
       : none ? '' : html`<p class="empty">${F.map === 'all' ? '' : site(F.map).name + ' '}자재 중 이 화면에 표시된 것이 없습니다.${!hq() && ' ‘위치도에 자재 등록’을 누르고 자리를 누르면 핀이 생깁니다.'}</p>`}
       ${far.length > 0 && html`<h3>전체 지도 밖의 현장</h3><ul class="spots">${far.map(([k, n]) => html`<li><button data-focus="${k}">${chip(k)} <span>자재 ${n}종 · 눌러서 이 현장 위치도 보기</span></button></li>`)}</ul>`}
-      ${rest.length > 0 && html`<h3>아직 표시하지 않은 위치</h3><ul class="spots">${rest.map(s => html`<li class="lost"><div><b>${s.place}</b><span>${goods(s)}</span></div>${canEdit(s) && !none && html`<button class="btn sm" data-act="spotMove" data-id="${s.key}">위치 지정</button>`}</li>`)}</ul>`}`);
+      ${rest.length > 0 && html`<h3>아직 표시하지 않은 위치</h3><ul class="spots">${rest.map(s => html`<li class="lost"><div><b>${s.place}</b><span>${goods(s)}</span></div>${canEdit(s) && !none && html`<button class="btn sm" data-act="spotMove" data-id="${s.key}">위치 지정</button>`}</li>`)}</ul>`}
+      ${gl.length > 0 && html`<h3>게이트</h3><ul class="gl">${gl.map(g => html`<li><button data-act="gateSee" data-id="${g.site}|${g.id}">${F.map === 'all' && chip(g.site)} ${gk(g)} <b>${g.name}</b>${g.use && html` <span>${g.use}</span>`}${!gateOn.some(o => o.id === g.id) && html` <span>이 지도에는 자리 없음</span>`}</button></li>`)}</ul>`}`);
   }
+  const gk = g => html`<i class="gk s${g.site}">${MapView.gate(g.name)}</i>`;
   function spotForm(sp) {
     const old = !!sp.place, st = sp.site || spotSite();
     const line = () => html`<fieldset class="mat"><div class="three"><label>물품<input data-k="name" maxlength="60" required placeholder="예: 들것"></label><label>수량<input data-k="qty" type="number" inputmode="numeric" min="1" max="99999" step="1" required></label>${unitField(UNITS[0], 'data-k="unit" required')}</div>
@@ -1053,7 +1092,7 @@
     dmaps = gs.map(([g, ks]) => {
       const el = $('#dMap' + g), o = { g, ks, pins: [] }, k = ks[0];
       if (off(k) && !photos[k]) { put(el, html`${noMap(k)}${photos[k] === null && canPhoto(k) && html`<button class="btn sm" data-act="photoGo" data-id="${k}">전경사진 등록하러 가기</button>`}`); return o; }
-      o.m = MapView(el, { ...grpMap(ks), still: true, onPin: i => dashPin(o.pins[i]) }); return o;
+      o.m = MapView(el, { ...grpMap(ks), still: true, onPin: i => dashPin(o.pins[i]), onGate: i => gateCard(o.g8[i].site, o.g8[i].id) }); return o;
     });
     drawDash();
   }
@@ -1080,8 +1119,8 @@
     const wk = ['S', 'M'].flatMap(turnList).filter(x => inT(x) && x.date >= d && x.date <= plus(d, 6)).sort((a, b) => a.date.localeCompare(b.date));
     put($('#dLearn'), html`<div class="bh"><h3>이번 주 학습·육성 <span class="cntp">${wk.length}건</span></h3>${allBtn('learn', '일정')}</div>
       ${wk.length ? html`<ul class="rows">${wk.slice(0, 8).map(x => html`<li><button data-act="turnSee" data-id="${x.id}">${chip(x.from)}<span><b>${whoOf(x)}</b><small>${LN[x.kind]} · ${dName(x.date)} ${x.time} · → ${site(x.to).name}</small></span><em class="${turnSt(x)[1]}">${turnSt(x)[0]}</em></button></li>`)}</ul>${wk.length > 8 && html`<p class="hint">외 ${wk.length - 8}건</p>`}` : html`<p class="hint">7일 안에 예정된 방문이 없습니다.</p>`}`);
-    const all = list(hazOf(d)), dps = dmaps.map(o => { const dp = dashPins(haz, o.ks); o.pins = dp.pins; if (o.m) o.m.setPins(dp.pins, dp.areas); return dp; });
-    put($('#dLeg'), html`${dps.map(p => p.leg)}`);
+    const all = list(hazOf(d)), dps = dmaps.map(o => { const dp = dashPins(haz, o.ks); o.pins = dp.pins; o.g8 = dashGates(o.ks); if (o.m) o.m.setPins(dp.pins, dp.areas, o.g8); return dp; });
+    put($('#dLeg'), html`${dps.map(p => p.leg)}${gateLeg(dmaps.flatMap(o => o.g8))}`);
     $('#dMapT').textContent = wait_ && F.dm === 'hw' ? '' : dps.some(p => p.pins.length) ? dps[0].tip : dps[0].none;
     const out = loanList().filter(isOut), stuff = list(items);
     put($('#dNow'), html`${CFG.order.map(k => html`<button data-act="nowV" data-id="${k}" aria-pressed="${F.view === k}">${chip(k)}<strong>${wait_ ? '–' : all.filter(h => h.site === k).length}<small>건</small></strong><em>오늘 고위험작업</em><small>자재 ${stuff.filter(i => i.site === k).length}종 · 대여 중 ${out.filter(l => l.from === k).length}건</small></button>`)}`);
@@ -1101,6 +1140,8 @@
     return { pins: pins.map(p => ({ ...p, n: p.h.size, col: new Set([...p.h].map(toneOf)).size > 1 ? '#212121' : hex([...p.h][0]), label: `${site(p.site).name} 오늘 고위험작업 ${p.h.size}건: ${[...p.h].map(h => h.name).join(', ')}` })), areas: haz.flatMap(areasOf), none: '오늘 표시할 고위험작업이 없습니다', tip: '오늘 고위험작업 · 핀을 누르면 위치와 작업',
       leg: html`${haz.slice(0, 12).map(h => html`<li>${dot(h)}${F.view === 'all' && html`<b>${{ I: '용현학익', S: '송도' }[h.site] || site(h.site).name}</b> `}${h.name} <small>${h.co}</small></li>`)}${haz.length > 12 && html`<li>외 ${haz.length - 12}건</li>`}` };
   }
+  const dashGates = ks => gatesOn(ks.filter(k => F.view === 'all' || F.view === k), off(ks[0]) ? photos[ks[0]] : null);
+  const gateLeg = a => a.length > 0 && html`<li>${gk(a[0])} 게이트 <small>${MapView.gate(a[0].name)} = ${a[0].name}, 색은 현장 색</small></li>`;
   function dashPin(p) {
     if (p.h) return hazSpots(p.site);
     openDlg(html`<div class="how"><h2>자재 위치</h2><p>${chip(p.site)} <b>${p.place}</b></p><ul class="rows">${p.a.map(i => html`<li><div class="evr"><span><b>${i.name}</b><small>${i.cat}${p.auto && ` · ${i.place}`}</small></span><em>${free(i)} / ${i.qty}${i.unit}</em></div></li>`)}</ul><p class="hint">앞의 숫자는 지금 대여할 수 있는 수량입니다.</p>
@@ -1110,7 +1151,7 @@
   function mapBig(g) {
     const ks = GRP.find(x => x[0] === g)[1];
     openDlg(html`<div class="how mapbig"><h2>현장 위치도 <small>${GT[g]}</small></h2><div id="bSeg">${mapSeg()}</div><div id="bMap"></div><p class="hint">+ − 버튼, 휠, 두 손가락으로 확대하고 끌어서 옮깁니다.</p><ul class="leg" id="bLeg"></ul><button type="button" class="btn" data-close>닫기</button></div>`);
-    let cur; const go = m => { cur = dashPins(hazList(today()), ks); m.setPins(cur.pins, cur.areas); put($('#bLeg'), cur.leg); }, m = MapView($('#bMap'), { ...grpMap(ks), onPin: i => dashPin(cur.pins[i]) }); go(m);
+    let cur, cg; const go = m => { cur = dashPins(hazList(today()), ks); cg = dashGates(ks); m.setPins(cur.pins, cur.areas, cg); put($('#bLeg'), html`${cur.leg}${gateLeg(cg)}`); }, m = MapView($('#bMap'), { ...grpMap(ks), onPin: i => dashPin(cur.pins[i]), onGate: i => gateCard(cg[i].site, cg[i].id) }); go(m);
     $('#bSeg').onclick = e => { const b = e.target.closest('[data-id]'); if (!b) return; F.dm = b.dataset.id; press(b); go(m); if (tab === 'dash') { drawDash(); segSync(); } };
   }
   const segSync = () => $('#main').querySelectorAll('[data-act=dmSet]').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === F.dm));
@@ -1324,7 +1365,7 @@
       <button type="button" class="btn" data-close>닫기</button></div>`);
     const go = id => { dlg.close(); PLAN_ACT.hazSee(id); };
     const pin = on.flatMap((h, i) => zoneOf(h).map(o => { const [x, y] = midOf(o, k); return { x, y, n: i + 1, site: k, col: hex(h), id: h.id, label: `${i + 1}. ${h.name} (${h.place})` }; }));
-    if ($('#pick')) MapView($('#pick'), { ...mapOn(k), pins: pin, areas: on.flatMap(areasOf), onPin: i => go(pin[i].id) });
+    if ($('#pick')) MapView($('#pick'), { ...mapOn(k), pins: pin, areas: on.flatMap(areasOf), gates: gatesOn([k], off(k) ? photos[k] : null), onPin: i => go(pin[i].id) });
     dlg.querySelectorAll('[data-hsee]').forEach(b => { b.onclick = () => go(b.dataset.hsee); });
   }
   const hazRow = d => ({ site: d.site, date: d.date, type: typeOf(d), time: d.time, people: +d.people, x: d.x == null ? null : d.x, y: d.y == null ? null : d.y, zone: d.zone || null, tone: d.tone == null || d.tone === '' ? null : +d.tone, ...Object.fromEntries(Object.keys(HMAX).map(k => [k, String(d[k] || '').trim() || null])), by: authUser.uid, byName: me.name, at: DB.now() });
@@ -1699,7 +1740,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 36;   // sw.js 의 CACHE 번호와 같게
+  const VER = 37;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = hq() ? [
@@ -1760,8 +1801,8 @@
   const ACT = {
     ...PLAN_ACT, ...LEARN_ACT,
     reload: () => location.reload(), myEdit, myPw, howInstall, howNotify: () => how('알림 켜는 방법', notifyBox()), toLoans: () => { F.loan = 'open'; goTab('loans'); }, mine: () => { F.site = hq() ? 'all' : mySite(); goTab('items'); },
-    bulk: () => bulkForm(admin && F.site !== 'all' && !draft ? F.site : ''), add: () => itemForm(null, admin && F.site !== 'all' ? F.site : ''), edit: id => itemForm(id), move: moveForm, hist, place: () => { placing = !placing; spotKey = null; if (placing && !(admin && F.map !== 'all')) F.map = mySite(); if (placing && off(F.map) && !photos[F.map]) { placing = false; toast('현장 전경사진을 먼저 등록해야 자리를 표시할 수 있습니다. 자재 등록은 ‘자재’에서 할 수 있습니다.', true); } viewMap(); }, spots: () => { spotKey = null; spotList(); },
-    fit: id => fitForm(id), spotMove: id => { placing = id; F.map = id.split('|')[0]; viewMap(); scrollTo(0, 0); }, layer: id => { layer = id; placing = false; viewMap(); },
+    bulk: () => bulkForm(admin && F.site !== 'all' && !draft ? F.site : ''), add: () => itemForm(null, admin && F.site !== 'all' ? F.site : ''), edit: id => itemForm(id), move: moveForm, hist, gateSee: id => gateCard(...id.split('|')), gateAdd: k => { const go = !gateAt; gateAt = null; placing = false; if (go) { if (off(k) && !photos[k]) return toast('현장 전경사진을 먼저 등록해야 게이트를 표시할 수 있습니다.', true); gateAt = { site: k }; F.map = k; spotKey = null; } viewMap(); }, place: () => { gateAt = null; placing = !placing; spotKey = null; if (placing && !(admin && F.map !== 'all')) F.map = mySite(); if (placing && off(F.map) && !photos[F.map]) { placing = false; toast('현장 전경사진을 먼저 등록해야 자리를 표시할 수 있습니다. 자재 등록은 ‘자재’에서 할 수 있습니다.', true); } viewMap(); }, spots: () => { spotKey = null; spotList(); },
+    fit: id => fitForm(id), spotMove: id => { gateAt = null; placing = id; F.map = id.split('|')[0]; viewMap(); scrollTo(0, 0); }, layer: id => { layer = id; placing = false; viewMap(); },
     mgrOn: async id => { await DB.update({ [`managers/${users[id].site}/${id}`]: true }); DB.ping('mgr', id).catch(() => {}); toast(`${users[id].name} 님에게 ${site(users[id].site).name} 관리자 권한을 부여했습니다.`); },
     mgrOff: async id => { await DB.update({ [`managers/${users[id].site}/${id}`]: null }); toast('관리자 권한을 해제했습니다.'); }, csv, print: () => window.print(), borrow, borrowNew: () => borrow(), sosNew, sosHelp, sosEnd: id => sosEnd(id, 'end'), sosCancel: id => sosEnd(id, 'cancel'), lend, give, deny: id => deny(id), done,
     where: id => { spotKey = items[id].site + '|' + items[id].place; F.map = items[id].site; layer = items[id].px != null ? 'photo' : 'air'; goTab('map'); },
