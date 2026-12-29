@@ -359,3 +359,19 @@ dialog:has(.mapbig) { width: min(1080px, calc(100vw - 16px)); } .mapbig .map svg
   .users .ac > :is(.lead, .hint) { grid-area: 1 / 3; } .users .pd .ac > .hint { grid-area: 1 / 3 / 2 / -1; } .users .ac > select { grid-area: 1 / 4; } .users .er .pl { grid-area: 1 / 2 / 2 / 5; }
   .users :is([data-act=mgrOn], [data-act=mgrOff], [data-act=ok], [data-act=edOk]) { grid-area: 1 / 5; } .users :is([data-act=userEdit], [data-act=reject], [data-act=edBack]) { grid-area: 1 / 6; } .users :is([data-act=block], [data-act=erase]) { grid-area: 1 / 7; }
 }
+/* 버전 50: 나란한 칸끼리 줄 맞춤. 옆 칸이 길어져도 제목·글·버튼 자리가 달라지지 않게 함 */
+#main section.sc { display: block; } .sc header { min-height: 48px; }
+.mp figcaption b, .sc header b, .site-users summary b { position: relative; padding-left: 18px; } .mp figcaption b > .sw, .sc header b > .sw, .site-users summary b > .sw { position: absolute; left: 0; top: .1em; margin: 0; }
+.bh { min-height: 44px; } .dgrid .box > h3:first-child { margin-block: 11px; }
+.nextd { border-left: 1px solid var(--line); box-shadow: inset 3px 0 0 var(--hot); } .loan.urgent { border: 1px solid var(--red); box-shadow: inset 0 0 0 1px var(--red); }
+.rows .chip { width: 124px; } .stp li > b { width: 18px; text-align: center; } .line .btn { min-width: 96px; }
+.loan { align-content: start; } .lh > * { order: 3; } .lh > .st { order: 0; margin: 0; } .lh > .ug { order: 1; } .lh::after { content: ""; order: 2; flex: 0 0 100%; } .lh { row-gap: 4px; align-content: start; }
+.loan .tel { display: inline; padding: 8px 0; line-height: inherit; white-space: nowrap; }
+@media (min-width: 768px) { @supports (grid-template-rows: subgrid) { .loans > .loan:not(:has(table)) { grid-row: span 4; grid-template-rows: subgrid; row-gap: 8px; } } }
+.help { align-content: start; } .help li, .help li:has(> :is(.sI, .sS)) { grid-template-columns: 108px minmax(0, 1fr); gap: 8px; } .help .chip { width: 108px; } .loans > .loan:has(table) { grid-template-rows: auto auto auto 1fr; }
+.pick:has(> :is(.sI, .sS)) { display: flex; flex-wrap: wrap; } .pick:has(> :is(.sI, .sS)) > label { flex: 1 1 76px; } .pick > :is(.sI, .sS) { flex-basis: 100% !important; } fieldset .check span { word-break: keep-all; } fieldset > .check:has([name=kI], [name=kS]) { grid-column: 1 / -1; }
+@media (max-width: 767px) {
+  .seg:has([data-led])::after { content: none; } .seg [data-led=S] { grid-column: 1 / -1; }
+  .rows .chip { width: 108px; } #dMaps .bh .seg { width: 100%; } .hbtn .btn { flex: 1 1 100%; }
+  .mhead:has(.vpick) > .ac, .mhead .vpick { flex: 1 1 100%; } .vpick select { flex: 1; max-width: none; } .mhead .ac .mlabel, .mhead .ac .hdate { flex: 1; text-align: center; }
+}
