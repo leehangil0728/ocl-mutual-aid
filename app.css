@@ -318,3 +318,7 @@ dialog:has(.mapbig) { width: min(1080px, calc(100vw - 16px)); } .mapbig .map svg
 .gk.sS { background: #A65300; }
 .gl { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; } .gl button { min-height: 44px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 4px; background: #fff; text-align: left; } .gl span { color: var(--sub); font-size: 15px; }
 .gpick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 12px; } .gpick span { font-size: 14px; color: #555; } .gpick [aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+/* 플랫폼 수정 중: 화면 전체를 막음 */
+#wall { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0; background: var(--bg); } #wall[open] { display: grid; place-items: center; }
+.wallin { display: grid; gap: 12px; justify-items: start; width: min(480px, 100vw - 32px); padding: 32px 24px; background: #fff; border: 1px solid var(--line); border-top: 4px solid var(--hot); } .wallin img { height: 20px; width: auto; margin-bottom: 12px; } .wallin h2 { font-size: 26px; padding: 0; border: 0; } .wallin p { word-break: keep-all; } .wallt b { font-size: 20px; }
+.bar .link.go { min-height: 44px; border: 0; background: none; }

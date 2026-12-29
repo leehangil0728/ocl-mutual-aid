@@ -99,6 +99,43 @@
   /* 닫힘 신호는 늦게 올 수 있어, 그사이 새 창이 열렸으면 지우지 않음 */
   dlg.addEventListener('close', () => { if (!dlg.open) dlg.innerHTML = ''; });
 
+  /* ===== 플랫폼 수정 중 =====
+     DB의 maint 가 있으면 총괄 관리자를 뺀 모든 이용자를 막음. until 이 지나면 저절로 열림.
+     저장은 서버 규칙이 막고, 여기서는 화면을 막음. 적던 내용은 그대로 두었다가 열리면 이어서 씀 */
+  let maint = null, maintOn = false, known = false, asBoss = false, maintT;   // known: 총괄 관리자인지 확인이 끝남
+  const shut = () => !!maint && maint.until > Date.now();
+  const hm = t => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
+  const wall = document.createElement('dialog');
+  wall.id = 'wall'; wall.setAttribute('aria-labelledby', 'wallT'); document.body.append(wall);
+  wall.addEventListener('cancel', e => e.preventDefault());
+  wall.addEventListener('close', () => { if (blocked()) wall.showModal(); });   // Esc 를 거듭 눌러도 다시 막음
+  const blocked = () => shut() && (authUser ? known && !admin : !asBoss);
+  function gateMaint() {
+    clearTimeout(maintT);
+    if (shut()) maintT = setTimeout(gateMaint, Math.min(maint.until - Date.now() + 1000, 3600000));
+    if (blocked()) {
+      put(wall, html`<div class="wallin"><img src="logo.png" alt="IPARK현대산업개발" width="822" height="88">
+        <h2 id="wallT">플랫폼 수정 중입니다</h2><p>지금은 사용할 수 없습니다. 수정이 끝나면 자동으로 다시 열립니다.</p>
+        <p class="wallt">늦어도 <b>${hm(maint.until)}</b>에는 다시 열립니다.</p>
+        <p class="hint">급한 지원은 해당 현장에 바로 전화해 주세요. 119 신고가 필요하면 신고부터 합니다.</p>
+        ${!authUser && html`<button type="button" class="btn sm" id="boss">총괄 관리자 로그인</button>`}</div>`);
+      if ($('#boss', wall)) $('#boss', wall).onclick = () => { asBoss = true; gateMaint(); };
+      if (!wall.open) wall.showModal();
+      maintOn = true;
+    } else {
+      if (wall.open) wall.close(); if (admin) maintOn = false;
+      if (maintOn && !shut()) { maintOn = false; if (dlg.open || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) toast('수정이 끝났습니다. 이어서 쓰셔도 됩니다.'); else return location.reload(); }   // 새 버전으로 다시 엶
+      if (!shut()) asBoss = false;
+    }
+    if (admin) { drawBars(); if (tab === 'me' && $('#main')) viewMe(); }
+  }
+  function shutForm() {
+    openDlg(html`<form id="f"><h2>이용자 접근 막기</h2><p>총괄 관리자를 뺀 모든 이용자에게 ‘플랫폼 수정 중입니다’가 나오고, SOS와 대여 요청도 할 수 없습니다.</p>
+      <label>막을 시간<select name="m"><option value="30">30분</option><option value="60">1시간</option><option value="120">2시간</option></select></label><p class="hint">시간이 지나면 저절로 열립니다. 먼저 끝나면 ‘다시 열기’를 누르세요.</p>
+      <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main">막기</button></div></form>`);
+    onSubmit($('#f'), async d => { need(); await DB.update({ maint: { at: DB.now(), until: Date.now() + d.m * 60000 } }); dlg.close(); toast('이용자 접근을 막았습니다.'); });
+  }
+
   /* ===== 로그인 · 가입 ===== */
   const head = html`<header class="lhead"><picture><source media="(min-width: 900px)" srcset="logo-w.png"><img src="logo.png" alt="IPARK현대산업개발" width="822" height="88"></picture><div><h1>시티오씨엘 현장 공조</h1><p>다섯 현장의 자재와 고위험작업을 함께 봅니다</p></div><span class="slog"><img src="slogan-w.png" alt="IPARK 삶을 바꾸는 비전" width="724" height="72"></span></header>`;
 
@@ -172,11 +209,12 @@
   }
 
   /* 로그인 상태가 바뀔 때마다 여기서 시작 */
-  function reset() { offs.forEach(f => f()); offs = []; items = {}; loans = null; users = {}; MapView.load = null; MapView.src = ''; me = null; admin = false; map = null; edits = null; placing = false; if (offSos) offSos(); offSos = null; sos = null; if (offLog) offLog(); offLog = null; logs = null; F.led = ''; if (offUsers) offUsers(); offUsers = null; mgr = false; mgrs = {}; photos = {}; photoWait = {}; fits = {}; gates = {}; gateAt = null; byItem = {}; held = {}; draft = null; events = null; hz = {}; council = {}; turns = null; tlogs = {}; openHz.clear(); }
+  function reset() { known = false; offs.forEach(f => f()); offs = []; items = {}; loans = null; users = {}; MapView.load = null; MapView.src = ''; me = null; admin = false; map = null; edits = null; placing = false; if (offSos) offSos(); offSos = null; sos = null; if (offLog) offLog(); offLog = null; logs = null; F.led = ''; if (offUsers) offUsers(); offUsers = null; mgr = false; mgrs = {}; photos = {}; photoWait = {}; fits = {}; gates = {}; gateAt = null; byItem = {}; held = {}; draft = null; events = null; hz = {}; council = {}; turns = null; tlogs = {}; openHz.clear(); }
   function enter(u) {
     reset(); authUser = u;
     if (dlg.open) dlg.close();
-    if (!u) return viewLogin();
+    if (!u) { viewLogin(); return gateMaint(); }
+    asBoss = false;
     let started = false;
     const fail = e => { console.error(e); put(app, html`<main class="gate">${head}<div class="card"><h2>연결하지 못했습니다</h2><p>${why(e)}</p><button class="btn main" id="re">다시 시도</button></div></main>`); $('#re').onclick = () => location.reload(); };
     let adminKnown = false, first = true;
@@ -188,7 +226,7 @@
       if (started) return render();
       started = true; start();
     };
-    offs.push(DB.on('admins/' + u.uid, v => { admin = v === true; adminKnown = true; go(); }, fail));
+    offs.push(DB.on('admins/' + u.uid, v => { admin = v === true; adminKnown = known = true; go(); gateMaint(); }, fail));
     offs.push(DB.on('users/' + u.uid, v => {
       const moved = started && me && v && (v.site !== me.site || v.name !== me.name);
       me = v; first = false;
@@ -375,7 +413,8 @@
     if (!$('#bars')) return;
     const od = loanList().filter(l => late(l) && (l.from === mySite() || l.to === mySite()));
     const req = todo().filter(l => l.status === 'req').sort((a, b) => !!b.urgent - !!a.urgent);
-    put($('#bars'), html`${!connected && everConnected && html`<p class="bar off" role="status">인터넷이 끊겼습니다. 보이는 내용이 최신이 아닐 수 있습니다.</p>`}
+    put($('#bars'), html`${admin && shut() && html`<p class="bar"><span><b>플랫폼 수정 중</b> 이용자 접근을 막았습니다 · ${hm(maint.until)}에 자동으로 열림</span><button type="button" class="link go" data-act="shutOff">다시 열기</button></p>`}
+      ${!connected && everConnected && html`<p class="bar off" role="status">인터넷이 끊겼습니다. 보이는 내용이 최신이 아닐 수 있습니다.</p>`}
       ${tab !== 'sos' && sosTodo().map(s => html`<button class="bar urgent" data-tab="sos"><span><b>SOS 지원 요청</b> ${site(s.site).name} · ${needText(s)}</span><span class="go">회신하기</span></button>`)}
       ${tab !== 'sos' && sosList().filter(s => !s.end && s.site === mySite()).map(s => html`<button class="bar" data-tab="sos"><span><b>우리 현장 SOS 진행 중</b> ${Object.keys(s.help || {}).length}개 현장 회신</span><span class="go">확인하기</span></button>`)}
       ${tab !== 'loans' && req[0] && html`<button class="bar ${req[0].urgent ? 'urgent' : ''}" data-tab="loans"><span><b>${req[0].urgent ? '긴급 대여 요청' : '대여 요청'}</b> ${site(req[0].to).name} ${req[0].name} ${req[0].qty}${req[0].unit}${req.length > 1 ? ` 외 ${req.length - 1}건` : ''}</span><span class="go">답변하기</span></button>`}
@@ -1864,7 +1903,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 42;   // sw.js 의 CACHE 번호와 같게
+  const VER = 43;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = hq() ? [
@@ -1891,7 +1930,8 @@
           ${!hq() && html`<div class="line"><span>알림 <small>${pushBusy ? '다른 메뉴로 옮겨도 계속 진행됩니다' : push ? '대여 요청이 오면 울립니다' : half ? '앱을 열어 둘 때만 울립니다' : denied ? '이 기기 설정에서 막혀 있습니다' : '꺼져 있으면 긴급 요청을 놓칩니다'}</small></span>${pushBusy ? html`<b role="status">등록 중…</b>` : push ? html`<b class="on">켜짐</b>` : half ? html`<button class="btn sm" data-act="reload">새로고침</button>` : html`<button class="btn sm ${!denied && 'main'}" data-act="${denied || (IOS && !installed()) || !('Notification' in window) ? 'howNotify' : 'notify'}">${denied || (IOS && !installed()) ? '켜는 방법' : '알림 켜기'}</button>`}</div>`}
           ${pushErr && !push && !pushBusy && html`<p class="err" role="alert">${pushErr}</p>`}
           ${SAM && !push && !pushBusy && !hq() && html`<div class="line"><span>삼성 인터넷 사용 중 <small>알림이 안 켜지면 Chrome으로 여세요</small></span>${toChrome()}</div>`}
-          <div class="line"><span>앱 설치 <small>홈 화면에서 바로 엽니다</small></span>${installed() ? html`<b class="on">설치됨</b>` : html`<button class="btn sm" data-act="${installEvt ? 'install' : 'howInstall'}">${installEvt ? '설치' : '설치 방법'}</button>`}</div></section>
+          <div class="line"><span>앱 설치 <small>홈 화면에서 바로 엽니다</small></span>${installed() ? html`<b class="on">설치됨</b>` : html`<button class="btn sm" data-act="${installEvt ? 'install' : 'howInstall'}">${installEvt ? '설치' : '설치 방법'}</button>`}</div>
+          ${admin && html`<div class="line"><span>이용자 접근 <small>${shut() ? `수정 중 · ${hm(maint.until)}에 자동으로 열림` : '플랫폼을 수정하는 동안 막습니다'}</small></span>${shut() ? html`<button class="btn sm main" data-act="shutOff">다시 열기</button>` : html`<button class="btn sm" data-act="shutOn">막기</button>`}</div>`}</section>
       </div>`);
   }
   function myEdit() {
@@ -1937,6 +1977,7 @@
     edBack: async k => { const [u, i] = k.split('/'), e = edits[u][i]; await DB.update({ [`users/${u}/phone`]: e.phone0 || null, [`users/${u}/title`]: e.title0 || null, [`edits/${k}/ok`]: 'back' }); toast('바꾸기 전으로 되돌렸습니다.'); },
     ok: id => setUser(id, 'approved', '승인했습니다.'), reject: id => setUser(id, 'rejected', '거절했습니다.'), block: id => setUser(id, 'blocked', '이용을 중지했습니다.'),
     erase: async (id, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '정말 삭제'; return; } await DB.update({ ['users/' + id]: null, ['edits/' + id]: null, [`managers/${users[id].site}/${id}`]: null }); toast('이용자 정보를 지웠습니다.'); },
+    shutOn: () => shutForm(), shutOff: async () => { need(); await DB.update({ maint: null }); toast('이용자 접근을 다시 열었습니다.'); },
     notify: () => pushGo('ask'), logout: () => { tab = 'dash'; history.replaceState(null, '', location.pathname); return DB.logout(); },
     install: async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; viewMe(); },
   };
@@ -1979,7 +2020,11 @@
     }).catch(e => console.warn('sw', e));
   }
   if (!CFG.firebase.apiKey && !window.LOCAL_TEST) return put(app, html`<main class="gate">${head}<div class="card"><h2>아직 서버가 연결되지 않았습니다</h2><p>설치_안내.md 순서대로 config.js를 채우면 열립니다.</p></div></main>`);
-  DB.init(u => { authUser = u; if (!signing) enter(u); });
+  let maintSub = false;
+  DB.init(u => {
+    authUser = u; if (!signing) enter(u);
+    if (!maintSub) { maintSub = true; DB.on('maint', v => { maint = v; gateMaint(); }, e => console.error(e)); }
+  });
   DB.onConn(v => { connected = v; if (v) everConnected = true; drawBars(); });
   /* 무료 요금제는 동시 접속 100개까지. 꺼져 있을 때 알림을 받는 기기는 화면을 안 볼 때 접속을 끊음 */
   let idle;
