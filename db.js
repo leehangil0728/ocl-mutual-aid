@@ -13,7 +13,7 @@
     login: (sabun, pw) => auth.signInWithEmailAndPassword(mail(sabun), pw),
     signup: async (sabun, pw) => (await auth.createUserWithEmailAndPassword(mail(sabun), pw)).user.uid,
     async logout() {
-      await DB.pushOff().catch(() => {});
+      await DB.pushOff().catch(() => {}); await caches.delete('ocl-photo').catch(() => {});
       return auth.signOut();
     },
     async changePw(oldPw, newPw) {

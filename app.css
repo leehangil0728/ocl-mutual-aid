@@ -294,16 +294,19 @@ i.tn { display: inline-block; width: 12px; height: 12px; margin-right: 5px; bord
 .pics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .pics:empty { display: none; } .pics img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: var(--bg); } .pics .btn { width: 100%; margin-top: 4px; }
 .pv { display: grid; gap: 6px; padding: 12px; background: var(--bg); font-size: 14px; } .how .hd { margin: 0; }
 dialog:has(.mapbig) { width: min(1080px, calc(100vw - 16px)); } .mapbig .map svg { max-height: 68dvh; aspect-ratio: auto; height: min(68dvh, 108vw); }
-/* 대시보드 위치도: 첫 화면을 거의 채움. 7·8·9단지를 크게, 나머지 현장은 오른쪽에 따로 */
+/* 대시보드 위치도: 첫 화면을 거의 채움. 현장마다 한 칸(위 3곳, 아래 2곳) */
 .seg :is([data-site=S], [data-focus=S], [data-led=S], [data-site=I], [data-focus=I], [data-led=I]) { white-space: normal; line-height: 1.25; }
 @media (min-width: 768px) { .seg :is([data-site=S], [data-focus=S], [data-led=S], [data-site=I], [data-focus=I], [data-led=I]) { flex: 0 0 auto; width: 118px; } .filter .seg { flex: 0 0 auto; min-width: 440px; } }
 #dMaps .bh .seg { width: min(100%, 320px); }
 .mapg { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); } .mp { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; margin: 0; min-width: 0; min-height: 0; } .mp figcaption { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 36px; font-size: 15px; line-height: 1.3; word-break: keep-all; } .mp figcaption .btn { flex: none; }
-.mp .map svg { aspect-ratio: auto; height: min(88vw, 60dvh); } .mpI .map svg { height: min(80vw, 56dvh); } .mpS .map svg { height: min(62vw, 48dvh); }
+.mp .map svg { aspect-ratio: auto; height: min(68vw, 52dvh); } .mapg:not(.all) .map svg { height: min(96vw, 64dvh); }
+.sw { display: inline-block; width: 10px; height: 18px; margin-right: 8px; vertical-align: -3px; background: var(--ink); } .sw.s7 { background: #1E78D2; } .sw.s8 { background: #00875F; } .sw.s9 { background: #CF2E2E; } .sw.sI { background: #7B1FA2; } .sw.sS { background: #A65300; } .mp .ac { display: flex; gap: 6px; flex: none; }
 .nomap { display: grid; gap: 4px; place-content: center; text-align: center; padding: 24px 16px; min-height: 120px; border: 1px dashed var(--mute); background: var(--bg); } .nomap p { font-size: 14px; color: var(--sub); word-break: keep-all; } .mp .nomap + .btn { margin-top: 8px; }
+@media (min-width: 700px) { .mapg.all { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mapg.all .mp:last-child { grid-column: 1 / -1; } .mapg.all .map svg { height: min(38vw, 48dvh); } }
 @media (min-width: 1000px) {
-  .mapg { --mh: clamp(520px, calc(100dvh - 250px), 1000px); } .mp .map { height: 100%; } .mp .map svg { height: 100%; position: absolute; inset: 0; } .mapg:not(.all) .mp { height: var(--mh); }
-  .mapg.all { height: var(--mh); grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; } .mapg.all:has(.mpS .map) { grid-template-rows: minmax(0, 1.3fr) minmax(0, 1fr); } .mapg.all .mpC { grid-row: 1 / -1; }
+  .mapg { --mh: clamp(620px, calc(100dvh - 190px), 1040px); } .mp .map { height: 100%; } .mp .map svg, .mapg.all .map svg, .mapg:not(.all) .map svg { height: 100%; position: absolute; inset: 0; } .mapg:not(.all) .mp { height: var(--mh); }
+  .mapg.all { height: var(--mh); grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); } .mapg.all .mp { grid-column: span 2; } .mapg.all .mp:nth-child(n+4) { grid-column: span 3; } .nomap { height: 100%; }
+  #dMaps .mv-zoom { right: 6px; top: 6px; gap: 4px; } #dMaps .mv-zoom button { width: 32px; height: 32px; font-size: 18px; }
 }
 /* 게이트 표지 */
 .mv-gate[role=button] { cursor: pointer; } .mv-gate:focus-visible { outline: 3px solid #212121; outline-offset: 2px; }
