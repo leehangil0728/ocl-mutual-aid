@@ -375,3 +375,8 @@ dialog:has(.mapbig) { width: min(1080px, calc(100vw - 16px)); } .mapbig .map svg
   .rows .chip { width: 108px; } #dMaps .bh .seg { width: 100%; } .hbtn .btn { flex: 1 1 100%; }
   .mhead:has(.vpick) > .ac, .mhead .vpick { flex: 1 1 100%; } .vpick select { flex: 1; max-width: none; } .mhead .ac .mlabel, .mhead .ac .hdate { flex: 1; text-align: center; }
 }
+
+/* 버전 51: 전문강사 */
+.k6 { --k: #00697a; --kb: #ddf2f4; }
+.stp li.on { box-shadow: inset 0 -3px 0 var(--hot); } .rows small.in { display: inline; font-weight: 400; }
+.tf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); } .tf > span { flex: 1 1 160px; min-width: 0; } .tf small { display: block; overflow-wrap: anywhere; } .tf .btn { min-width: 76px; } @media (max-width: 767px) { .tf > span { flex-basis: 100%; } .tf .btn { flex: 1; } .lbar:has([data-act=teachPlan]) > .ac:last-child, [data-act=teachPlan] { width: 100%; } }

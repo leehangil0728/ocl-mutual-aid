@@ -39,7 +39,7 @@
   let mgr = false, mgrs = {}, offUsers = null, photos = {}, photoWait = {}, fits = {}, gates = {}, gateAt = null, layer = 'photo', byItem = {}, held = {};   // held: 승인했지만 아직 건네지 않은 수량
   let sos = null, offSos = null;
   let tab = 'dash', connected = true, everConnected = false;
-  const F = { site: 'all', cat: '', q: '', loan: 'open', map: 'all', led: '', ledM: '', ledQ: '', view: 'all', mon: '', day: '', hd: '', lk: 'S', lm: '', dm: 'hw' };
+  const F = { site: 'all', cat: '', q: '', loan: 'open', map: 'all', led: '', ledM: '', ledQ: '', view: 'all', mon: '', day: '', hd: '', lk: 'S', lm: '', tq: '', dm: 'hw' };
 
   const mySite = () => me.site;
   /* 본사 담당자: 소속이 '본사'인 이용자. 모든 현장 자료를 보기만 함(서버 규칙도 같음). 이용자 명단은 보지 않음 */
@@ -211,7 +211,7 @@
   }
 
   /* 로그인 상태가 바뀔 때마다 여기서 시작 */
-  function reset() { known = false; offs.forEach(f => f()); offs = []; items = {}; loans = null; users = {}; MapView.load = null; MapView.src = ''; me = null; admin = false; edits = null; placing = false; maps = []; if (offSos) offSos(); offSos = null; sos = null; if (offLog) offLog(); offLog = null; logs = null; F.led = ''; if (offUsers) offUsers(); offUsers = null; mgr = false; mgrs = {}; photos = {}; photoWait = {}; fits = {}; gates = {}; gateAt = null; byItem = {}; held = {}; draft = null; events = null; hz = {}; council = {}; turns = null; tlogs = {}; openHz.clear(); }
+  function reset() { known = false; offs.forEach(f => f()); offs = []; items = {}; loans = null; users = {}; MapView.load = null; MapView.src = ''; me = null; admin = false; edits = null; placing = false; maps = []; if (offSos) offSos(); offSos = null; sos = null; if (offLog) offLog(); offLog = null; logs = null; F.led = ''; if (offUsers) offUsers(); offUsers = null; mgr = false; mgrs = {}; photos = {}; photoWait = {}; fits = {}; gates = {}; gateAt = null; byItem = {}; held = {}; draft = null; events = null; hz = {}; council = {}; turns = null; tlogs = {}; teach = null; F.tq = ''; openHz.clear(); }
   function enter(u) {
     reset(); authUser = u;
     if (dlg.open) dlg.close();
@@ -247,6 +247,7 @@
     offs.push(DB.on('council', v => { council = v || {}; render(); }, lost));
     offs.push(DB.on('turns', v => { turns = v || {}; render(); }, e => { console.error(e); turns = {}; }, 1000));
     offs.push(DB.on('turnLog', v => { tlogs = v || {}; render(); }, lost, 1000));
+    offs.push(DB.on('teach', v => { teach = v || {}; render(); }, e => { console.error(e); teach = {}; }));
     const watchUsers = () => {
       if (offUsers) offUsers(); offUsers = null; users = {}; if (!admin && !mgr) return;
       let had = false;
@@ -355,9 +356,9 @@
   const pushAuto = () => { if (me && me.status === 'approved' && Notification_ok() && DB.pushReady() && !DB.pushOn()) pushGo('auto'); };
 
   /* ===== 큰 틀 ===== */
-  const TABS = () => [['dash', '대시보드'], ['sched', '달력'], ['learn', '학습·육성'], ['hw', '고위험'], ['map', '위치도'], ['items', '자재'], ['loans', '대여'], ['ledger', '대장'], ['sos', 'SOS'], ...(admin || mgr ? [['admin', '승인']] : []), ['me', '내 정보']];
+  const TABS = () => [['dash', '대시보드'], ['sched', '달력'], ['learn', '학습·육성'], ['teach', '전문강사'], ['hw', '고위험'], ['map', '위치도'], ['items', '자재'], ['loans', '대여'], ['ledger', '대장'], ['sos', 'SOS'], ...(admin || mgr ? [['admin', '승인']] : []), ['me', '내 정보']];
   /* 큰 묶음: 이름과 안에 든 화면. 묶음을 누르면 첫 화면부터 */
-  const GROUPS = [['스케줄', ['sched', 'learn']], ['자재관리', ['map', 'items', 'loans', 'ledger']]];
+  const GROUPS = [['스케줄', ['sched', 'learn', 'teach']], ['자재관리', ['map', 'items', 'loans', 'ledger']]];
   const grp = k => GROUPS.find(g => g[1].includes(k));
   const MAIN = () => TABS().filter(([k]) => !grp(k) || grp(k)[1][0] === k).map(([k, t]) => grp(k) ? [k, grp(k)[0]] : [k, t]);
   const FOOT = ['dash', 'sched', 'hw', 'map'];   // 휴대폰 아래 메뉴. 나머지는 '전체'에
@@ -382,7 +383,7 @@
   function render() { if ($('#main')) draw(false); }
   function goTab(t) { tab = t; placing = false; gateAt = null; if (t !== 'map') spotKey = null; draw(true); scrollTo(0, 0); }
 
-  const counts = () => ({ loans: todo().length, sos: sosTodo().length, learn: Object.values(learnTodo()).reduce((s, n) => s + n, 0), admin: pending().filter(canOk).length + editList().filter(e => !e.ok).length });
+  const counts = () => ({ loans: todo().length, sos: sosTodo().length, learn: Object.values(learnTodo()).reduce((s, n) => s + n, 0), teach: Object.values(teachTodo()).reduce((s, n) => s + n, 0), admin: pending().filter(canOk).length + editList().filter(e => !e.ok).length });
   function draw(fresh) {
     if (!TABS().some(t => t[0] === tab)) { tab = 'dash'; fresh = true; }
     const n = counts(), g = grp(tab), big = g ? g[1][0] : tab, num = k => (grp(k) ? grp(k)[1] : [k]).reduce((s, x) => s + (n[x] || 0), 0), rest = MAIN().filter(([k]) => !FOOT.includes(k)), sum = rest.reduce((s, [k]) => s + (n[k] || 0), 0);
@@ -398,6 +399,7 @@
     else if (tab === 'sched') keep(viewSched);
     else if (tab === 'hw') keep(viewHaz);
     else if (tab === 'learn') keep(viewLearn);
+    else if (tab === 'teach') keep(viewTeach);
     else if (tab === 'items') (fresh || !$('#ilist')) ? viewItems() : drawItems();
     else if (tab === 'map') (fresh || !$('#mapbox')) ? viewMap() : drawPins();
     else if (tab === 'loans') viewLoans();
@@ -1277,8 +1279,8 @@
     const d = today(), haz = hazList(d), wait_ = hazOf(d) === null;
     WX.load(() => { if (tab === 'dash' && $('#dWx')) { drawWx(); drawHazBox(hazList(today()), hazOf(today()) === null); } });
     /* 할 일: 내가 처리해야 할 것만 */
-    const lt = learnTodo(), t = todo(), c = f => t.filter(f).length, od = loanList().filter(l => late(l) && (l.from === mySite() || l.to === mySite())).length;
-    const jobs = [[sosTodo().length, 'SOS 지원 요청 회신', 'sos', 1], [c(l => l.status === 'req'), '승인할 대여 요청', 'loans'], [c(l => l.status === 'ok'), '건넨 뒤 대여 완료 처리', 'loans'], [c(l => l.status === 'ret'), '회수 확인', 'loans'], [od, '반납 기한 경과', 'loans', 1], [lt.who, '이번 주 학습자 지정', 'learn'], [lt.log, '방문 일지 쓰기', 'learn'], [lt.ok, '방문 일지 확인', 'learn'],
+    const lt = learnTodo(), tt = teachTodo(), t = todo(), c = f => t.filter(f).length, od = loanList().filter(l => late(l) && (l.from === mySite() || l.to === mySite())).length;
+    const jobs = [[sosTodo().length, 'SOS 지원 요청 회신', 'sos', 1], [c(l => l.status === 'req'), '승인할 대여 요청', 'loans'], [c(l => l.status === 'ok'), '건넨 뒤 대여 완료 처리', 'loans'], [c(l => l.status === 'ret'), '회수 확인', 'loans'], [od, '반납 기한 경과', 'loans', 1], [lt.who, '이번 주 학습자 지정', 'learn'], [lt.log, '방문 일지 쓰기', 'learn'], [lt.ok, '방문 일지 확인', 'learn'], [tt.plan, '전문강사 일정 등록', 'teach'], [tt.file, '전문강사 강의 자료 등록', 'teach', 1],
       ...(admin || mgr ? [[pending().filter(canOk).length, '가입 승인', 'admin'], [editList().filter(e => !e.ok).length, '정보 수정 확인', 'admin']] : [])].filter(j => j[0]);
     put($('#dTodo'), html`<h3>할 일</h3>${jobs.length ? html`<ul class="jobs">${jobs.map(([n, x, to, hot]) => html`<li><button data-tab="${to}" class="${hot && 'hot'}">${x} <b>${n}건</b></button></li>`)}</ul>` : html`<p class="hint">지금 처리할 일이 없습니다.</p>`}`);
     /* 이번 달 일정 */
@@ -1365,9 +1367,9 @@
   }
 
   /* ----- 스케줄 ----- */
-  const KIND = ['일반', '점검', '협의체', '교육', '장비'], KT = '학습·육성', kc = e => e.turn ? 5 : KIND.indexOf(e.kind);
+  const KIND = ['일반', '점검', '협의체', '교육', '장비'], KT = '학습·육성', TKT = '전문강사', kc = e => e.teach ? 6 : e.turn ? 5 : KIND.indexOf(e.kind);
   const canEv = k => admin || k === mySite() || (k === 'A' && mgr);   // 공통 일정은 현장 관리자부터(서버 규칙도 같음)
-  const allEv = () => [...list(events), ...turnEv()];
+  const allEv = () => [...list(events), ...turnEv(), ...teachEv()];
   const evOn = d => allEv().filter(e => inV(e.site) && e.date <= d && (e.end || e.date) >= d).sort((a, b) => (a.time || '').localeCompare(b.time || '') || a.at - b.at);
   const upcoming = n => { const d = today(); return allEv().filter(e => inV(e.site) && (e.end || e.date) >= d).map(e => ({ ...e, on: e.date < d ? d : e.date })).sort((a, b) => a.on.localeCompare(b.on) || (a.time || '').localeCompare(b.time || '')).slice(0, n); };
   function weeks(m) {
@@ -1381,9 +1383,9 @@
     const m = F.mon, d = F.day, sel = evOn(d);
     put($('#main'), html`<div class="mhead"><h2>공통 스케줄</h2><div class="ac"><button class="btn sm" data-act="mon" data-id="-1" aria-label="이전 달">◀</button><b class="mlabel">${mName(m)}</b><button class="btn sm" data-act="mon" data-id="1" aria-label="다음 달">▶</button><button class="btn sm" data-act="mon" data-id="0">오늘</button>${!hq() && html`<button class="btn main sm" data-act="evAdd">+ 일정</button>`}${viewPick()}</div></div>
       <section class="box"><table class="cal"><thead><tr>${[...DOW].map(x => html`<th scope="col">${x}</th>`)}</tr></thead><tbody>${weeks(m).map(w => html`<tr>${w.map(x => { const a = x ? evOn(x) : []; return html`<td>${x && html`<button data-act="day" data-id="${x}" class="${x === today() && 'now'} ${HOL[x] && 'hol'}" aria-pressed="${x === d}" aria-label="${dName(x)} ${HOL[x] || ''} 일정 ${a.length}건"><b>${+x.slice(8)}</b>${HOL[x] && html`<span class="hn">${HOL[x]}</span>`}${a.slice(0, 3).map(e => html`<span class="ev k${kc(e)}">${e.title} <small>[${siteA(e.site)}]</small></span>`)}${a.length > 3 && html`<span class="evm">+${a.length - 3}건</span>`}</button>`}</td>`; })}</tr>`)}</tbody></table>
-      <p class="legend">${[...KIND, KT].map((k, i) => html`<span><i class="k${i}"></i>${k}</span>`)}<span class="hn">빨간 글씨는 공휴일</span></p>${m.slice(0, 4) > HOLY && html`<p class="hint">${m.slice(0, 4)}년 공휴일은 정부가 발표한 뒤 넣습니다.</p>`}</section>
+      <p class="legend">${[...KIND, KT, TKT].map((k, i) => html`<span><i class="k${i}"></i>${k}</span>`)}<span class="hn">빨간 글씨는 공휴일</span></p>${m.slice(0, 4) > HOLY && html`<p class="hint">${m.slice(0, 4)}년 공휴일은 정부가 발표한 뒤 넣습니다.</p>`}</section>
       <section class="box" id="dayBox"><div class="bh"><h3>${dName(d)} ${HOL[d] && html`<span class="hn">${HOL[d]}</span> `}일정 <span class="cntp">${sel.length}건</span></h3>${!hq() && html`<button class="btn sm" data-act="evAdd" data-id="${d}">이 날에 추가</button>`}</div>
-      ${events === null ? html`<p class="hint">불러오는 중입니다…</p>` : sel.length ? html`<ul class="rows">${sel.map(e => html`<li><div class="evr"><i class="k${kc(e)}"></i><span><b>${e.title}</b><small>${siteA(e.site)} · ${e.kind}${e.time && ` · ${e.time}`}${e.end && ` · ${dName(e.date)} ~ ${dName(e.end)}`}</small>${e.memo && html`<small>${e.memo}</small>`}${e.turn && e.rows.map(x => html`<small>${x}</small>`)}<small>${e.turn ? '학습·육성에서 자동으로 표시' : `${e.byName} 등록`}</small></span>${e.turn ? html`<button class="btn sm" data-act="learnGo" data-id="${e.id}">보기</button>` : canEv(e.site) && html`<button class="btn sm" data-act="evEdit" data-id="${e.id}">수정</button>`}</div></li>`)}</ul>` : html`<p class="hint">이 날은 일정이 없습니다.</p>`}</section>`);
+      ${events === null ? html`<p class="hint">불러오는 중입니다…</p>` : sel.length ? html`<ul class="rows">${sel.map(e => html`<li><div class="evr"><i class="k${kc(e)}"></i><span><b>${e.title}</b><small>${siteA(e.site)} · ${e.kind}${e.time && ` · ${e.time}`}${e.end && ` · ${dName(e.date)} ~ ${dName(e.end)}`}</small>${e.memo && html`<small>${e.memo}</small>`}${e.rows && e.rows.map(x => html`<small>${x}</small>`)}<small>${e.rows ? `${e.kind}에서 자동으로 표시` : `${e.byName} 등록`}</small></span>${e.rows ? html`<button class="btn sm" data-act="${e.teach ? 'teachGo' : 'learnGo'}" data-id="${e.id}">보기</button>` : canEv(e.site) && html`<button class="btn sm" data-act="evEdit" data-id="${e.id}">수정</button>`}</div></li>`)}</ul>` : html`<p class="hint">이 날은 일정이 없습니다.</p>`}</section>`);
   }
   /* 한 번 더 눌러야 지워지는 삭제 버튼 */
   const bindDel = (f, path) => { const b = $('#del', f); if (b) b.onclick = async () => {
@@ -1783,6 +1785,184 @@
     headSet: headForm, mentorSet: mentorForm, menteeAdd: () => menteeForm(), menteeSet: id => menteeForm(id),
   };
 
+  /* ===== 전문강사 =====
+     분기마다 현장별 1명. 자료 이름이 '2027Q1_7' 이라 한 현장에 두 명이 들어갈 수 없음.
+     지정·주제는 총괄 관리자, 일정·자료·Q&A는 그 분기 강사 본인도(서버 규칙도 같음). 파일 내용은 teachFile 에 나눠 담고 받을 때만 읽음 */
+  let teach = null, upBusy = false;
+  const TK = { A: '안전관리자', H: '보건관리자' }, STEP = ['자료조사', '강의 자료 작성', '발표 및 Q&A'];
+  /* [주제, 근거, 어울리는 분기]. 분기를 적은 주제는 그 분기에만 자동으로 넣음 */
+  const TOPIC = {
+    A: [['위험성평가와 TBM 전파', '산업안전보건법 제36조, 본사 점검표(위험성 평가)'], ['작업계획서 작성과 변경 관리', '안전보건기준규칙 제38조, 본사 점검표'], ['굴착·흙막이 붕괴 예방', '안전보건기준규칙(굴착작업), 본사 점검표(고위험작업)'],
+      ['추락 예방: 작업발판·개구부·안전대', '안전보건기준규칙 제42조·제43조'], ['안전작업허가(PTW) 절차와 이행 점검', '본사 점검표(사전작업허가서)'], ['크레인 양중작업과 신호', '안전보건기준규칙 제38조·제146조'],
+      ['건설기계 부딪힘·끼임 예방', '안전보건기준규칙(차량계 건설기계)'], ['용접·용단 화재 예방과 화재감시자', '안전보건기준규칙 제241조', '14'], ['비계·시스템동바리 조립과 점검', '안전보건기준규칙(비계·동바리), 본사 안전시설 표준화 지침'],
+      ['낙하물 방지와 안전시설 표준화', '안전보건기준규칙 제14조, 본사 안전시설 표준화 지침'], ['장마철 침수·붕괴·감전 예방', '안전보건기준규칙(굴착·전기), 본사 점검표', '2'], ['임시전기와 감전 예방', '안전보건기준규칙(전기)'],
+      ['산업안전보건관리비 사용 기준', '산업안전보건법 제72조'], ['도급인 의무: 협의체·순회점검·합동점검', '산업안전보건법 제64조, 본사 점검표(법규준수)'], ['관리감독자 업무와 평가', '산업안전보건법 제16조, 본사 점검표'],
+      ['근로자 안전교육과 특별교육', '산업안전보건법 제29조, 본사 점검표'], ['유해위험방지계획서 이행 관리', '산업안전보건법 제42조'], ['작업중지와 재해 발생 보고', '산업안전보건법 제51조·제52조·제57조'],
+      ['재해 사례 분석과 재발방지대책', '본사 점검표(재발방지대책 수립 및 이행)'], ['절대준수 5대 항목 현장 적용', '본사 점검표(당사지침)']],
+    H: [['밀폐공간 질식 재해 예방', '안전보건기준규칙 제619조, 본사 점검표(질식/중독)'], ['온열질환 예방과 작업·휴식 관리', '안전보건기준규칙 제562조·제566조, 본사 점검표(계절별 계획)', '2'], ['한랭질환 예방과 동절기 보건관리', '안전보건기준규칙 제563조, 본사 점검표(계절별 계획)', '4'],
+      ['콘크리트 양생 일산화탄소 중독 예방', '안전보건기준규칙 제619조, 본사 점검표(질식/중독)', '14'], ['건강진단과 사후관리', '산업안전보건법 제129조·제130조, 본사 점검표(보건관리)'], ['작업환경측정과 결과 활용', '산업안전보건법 제125조, 본사 점검표(보건관리)'],
+      ['물질안전보건자료(MSDS)와 화학물질 관리', '산업안전보건법 제110조·제114조, 본사 점검표(질식/중독)'], ['근골격계질환 예방과 유해요인조사', '안전보건기준규칙 제657조'], ['소음 노출 관리와 청력보존 프로그램', '안전보건기준규칙 제517조'],
+      ['분진 작업과 호흡용 보호구', '안전보건기준규칙 제617조'], ['뇌심혈관질환 예방과 취약근로자 관리', '본사 점검표(보건관리: 취약근로자)'], ['응급조치와 응급이송 체계', '안전보건기준규칙 제82조'],
+      ['특별관리물질 취급 관리', '안전보건기준규칙 제440조, 본사 점검표(질식/중독)'], ['휴게시설 설치·관리 기준', '산업안전보건법 제128조의2'], ['진동 작업 건강장해 예방', '안전보건기준규칙 제518조'], ['직무스트레스와 마음건강 관리', '안전보건기준규칙(직무스트레스)']],
+  };
+  const qOf = d => `${d.slice(0, 4)}Q${Math.ceil(+d.slice(5, 7) / 3)}`, qName = q => `${q.slice(0, 4)}년 ${q[5]}분기`;
+  const qStep = (q, n) => { const i = +q.slice(0, 4) * 4 + +q[5] - 1 + n; return `${Math.floor(i / 4)}Q${i % 4 + 1}`; };
+  const qMon = (q, i) => `${q.slice(0, 4)}-${String((+q[5] - 1) * 3 + i + 1).padStart(2, '0')}`;
+  const monEnd = m => { const x = dt(m + '-01'); x.setMonth(x.getMonth() + 1); x.setDate(0); return x.toLocaleDateString('sv-SE'); };
+  const workday = d => { while (HOL[d] || [0, 6].includes(dt(d).getDay())) d = plus(d, -1); return d; };
+  const teachList = () => list(teach).map(x => ({ ...x, q: x.id.slice(0, 6), site: x.id.slice(7), files: Object.entries(x.files || {}).sort().map(([s, f]) => ({ s, ...f })) })).sort((a, b) => a.id.slice(0, 6).localeCompare(b.id.slice(0, 6)) || CFG.order.indexOf(a.site) - CFG.order.indexOf(b.site));
+  const teachOf = id => teachList().find(x => x.id === id);
+  const mineT = x => !hq() && x.uid === authUser.uid, canTeach = x => admin || mineT(x);
+  /* 고르기 전에는 이번 분기, 이번 분기가 비어 있으면 앞으로 편성된 분기나 다음 분기 */
+  const nowQ = () => { const q = qOf(today()), a = teachList().map(x => x.q); return F.tq || (a.includes(q) ? q : a.find(x => x > q) || qStep(q, 1)); };
+  function teachSt(x) {
+    const d = today(), p = x.plan, f = x.files.length > 0;
+    if (p && f && p.d3 < d) return ['발표 완료', 'good'];
+    if (f) return ['자료 공유', 'good'];
+    if (!p) return ['일정 미등록', d >= qMon(x.q, 0) + '-01' ? 'bad' : ''];
+    if (d > p.d2) return ['자료 미등록', 'bad'];
+    return [d < qMon(x.q, 0) + '-01' ? '예정' : d <= p.d1 ? '자료조사' : '자료 작성', ''];
+  }
+  function teachTodo() {
+    const d = today(), a = teachList().filter(mineT);
+    return { plan: a.filter(x => !x.plan && plus(qMon(x.q, 0) + '-01', -14) <= d).length, file: a.filter(x => x.plan && !x.files.length && x.plan.d2 <= d).length };
+  }
+  const whoT = x => `${site(x.site).name} ${TK[x.kind]} ${x.name}`;
+  /* 달력에 자동으로 나옴. 같은 날 같은 단계는 한 줄로 묶고, 발표는 모든 현장이 듣는 일정이라 '공통'으로 표시 */
+  function teachEv() {
+    const g = {};
+    for (const x of teachList()) if (x.plan) ['d1', 'd2', 'd3'].forEach((k, i) => {
+      if (i < 2 && F.view !== 'all' && x.site !== F.view) return;
+      const id = `${x.q}|${k}|${x.plan[k]}|${i === 2 ? x.plan.tm || '' : ''}`, e = g[id] = g[id] || { id: x.q, teach: true, kind: TKT, at: 0, i, date: x.plan[k], time: i === 2 ? x.plan.tm : '', site: i === 2 ? 'A' : x.site, rows: [] };
+      if (e.site !== x.site) e.site = 'A';
+      e.rows.push(`${whoT(x)} · ${x.topic}${i === 2 && x.plan.place ? ` · ${x.plan.place}` : ''}`);
+    });
+    return Object.values(g).map(e => ({ ...e, title: `전문강사 ${['자료조사 마감', '강의 자료 완성', '발표'][e.i]}${e.rows.length > 1 ? ` ${e.rows.length}명` : ''}` }));
+  }
+
+  function viewTeach() {
+    const q = nowQ(), a = teachList(), now = a.filter(x => x.q === q), show = CFG.order.filter(k => F.view === 'all' || k === F.view), lib = a.filter(x => x.files.length && show.includes(x.site)).reverse(), m = today().slice(0, 7);
+    put($('#main'), html`<div class="mhead"><h2>전문강사</h2><div class="ac">${viewPick()}</div></div>
+      <div class="lbar"><div class="ac left"><button class="btn sm" data-act="tq" data-id="-1" aria-label="이전 분기">◀</button><b class="mlabel">${qName(q)}</b><button class="btn sm" data-act="tq" data-id="1" aria-label="다음 분기">▶</button></div>${admin && html`<div class="ac"><button class="btn main sm" data-act="teachPlan">분기 편성</button></div>`}</div>
+      <ol class="stp">${STEP.map((s, i) => html`<li class="${qMon(q, i) === m && 'on'}" ${qMon(q, i) === m && new Raw('aria-current="step"')}><b>${i + 1}</b><span><strong>${+qMon(q, i).slice(5)}월 ${s}</strong><small>${['법령·본사기준과 현장 사례를 모읍니다', '강의 자료를 만들어 등록합니다', '발표하고 질문과 답을 공유합니다'][i]}</small></span></li>`)}</ol>
+      ${teach === null ? html`<p class="empty" role="status">불러오는 중입니다…</p>` : html`<section class="box"><h3>${qName(q)} 전문강사 <span class="cntp">${now.filter(x => show.includes(x.site)).length}명</span></h3><ul class="rows">${show.map(k => { const x = now.find(y => y.site === k); if (!x) return html`<li><div class="evr">${chip(k)}<span><b>미지정</b></span>${admin && html`<button class="btn sm" data-act="teachSet" data-id="${q}_${k}">지정</button>`}</div></li>`; const [s, c] = teachSt(x); return html`<li><button data-act="teachSee" data-id="${x.id}">${chip(k)}<span><b>${x.name} <small class="in">${TK[x.kind]}</small></b><small>${x.topic}</small>${x.plan && html`<small>발표 ${dName(x.plan.d3)}${x.plan.tm && ` ${x.plan.tm}`}</small>`}</span><em class="${c}">${s}</em></button></li>`; })}</ul></section>
+      <section class="box"><h3>공유된 강의 자료 <span class="cntp">${lib.length}건</span></h3>${lib.length ? html`<ul class="rows">${lib.map(x => html`<li><button data-act="teachSee" data-id="${x.id}">${chip(x.site)}<span><b>${x.topic}</b><small>${qName(x.q)} · ${TK[x.kind]} ${x.name}</small></span><em>파일 ${x.files.length}개</em></button></li>`)}</ul>` : html`<p class="hint">전문강사가 자료를 등록하면 여기에 모입니다. 승인된 모든 이용자가 내려받을 수 있습니다.</p>`}</section>`}
+      <p class="hint">분기마다 현장별로 한 명씩 맡습니다. 안전관리자는 안전, 보건관리자는 보건 주제입니다. 등록한 날짜는 스케줄 달력에도 나옵니다.</p>`);
+  }
+  const FN = { a: '강의 자료', b: '참고 자료' }, mb = n => n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))}KB` : `${(n / 1048576).toFixed(1)}MB`;
+  function teachSee(id) {
+    const x = teachOf(id); if (!x) return; const own = canTeach(x), p = x.plan;
+    openDlg(html`<div class="how"><h2>전문강사</h2><h3>${x.topic}</h3>${x.base && html`<p class="hint">근거: ${x.base}</p>`}
+      <dl class="hd"><dt>분기</dt><dd>${qName(x.q)}</dd><dt>강사</dt><dd>${whoT(x)}</dd><dt>상태</dt><dd>${teachSt(x)[0]}</dd>${p ? html`<dt>자료조사</dt><dd>${dName(p.d1)}까지</dd><dt>자료 작성</dt><dd>${dName(p.d2)}까지</dd><dt>발표</dt><dd>${dName(p.d3)}${p.tm && ` ${p.tm}`}${p.place && ` · ${p.place}`}</dd>` : html`<dt>일정</dt><dd>${own ? '아직 등록하지 않았습니다' : '강사가 등록하면 나옵니다'}</dd>`}</dl>
+      <h3>자료</h3>${['a', 'b'].map(s => { const f = x.files.find(y => y.s === s); return (f || own) && html`<div class="tf"><span><b>${FN[s]}</b><small>${f ? `${f.name} · ${mb(f.size)} · ${when(f.at)}` : '없음'}</small></span>${f && html`<button type="button" class="btn sm main" data-dn="${s}">내려받기</button>`}${own && html`<label class="btn sm up">${f ? '교체' : '등록'}<input type="file" data-up="${s}" accept="${TEXT.map(e => '.' + e).join()}"></label>`}${f && own && html`<button type="button" class="btn sm danger" data-rm="${s}">삭제</button>`}</div>`; })}${!x.files.length && !own && html`<p class="hint">아직 등록된 자료가 없습니다.</p>`}
+      ${own && html`<p class="hint">PDF·PPTX·DOCX·XLSX·HWP·HWPX, 파일마다 10MB까지. 승인된 모든 이용자가 봅니다. 다친 사람이나 근로자의 개인정보는 빼고 올려 주세요.</p>`}
+      ${x.qa && html`<h3>발표 Q&A</h3><div>${lines(x.qa.text).map(l => html`<p>${l}</p>`)}</div><p class="hint">${when(x.qa.at)} ${x.qa.byName} 작성</p>`}
+      <p class="err" role="alert" aria-live="polite"></p>
+      ${own && html`<button type="button" class="btn ${!p && 'main'}" id="tpl">${p ? '일정 수정' : '일정 등록'}</button><button type="button" class="btn" id="tqa">Q&A ${x.qa ? '수정' : '작성'}</button>`}${admin && html`<button type="button" class="btn" id="tset">강사·주제 변경</button>`}<button type="button" class="btn" data-close>닫기</button></div>`);
+    const box = $('.how', dlg), er = $('.err', box), on = (s, f) => { const b = $(s, box); if (b) b.onclick = f; };
+    on('#tpl', () => teachDate(id)); on('#tqa', () => teachQa(id)); on('#tset', () => teachSet(id));
+    const tell = t => { if (box.isConnected) er.textContent = t; }, fail = e => { console.error(e); tell(e.say || why(e)); if (!box.isConnected) toast(e.say || why(e), true); };
+    box.onclick = async e => {
+      const d = e.target.dataset, b = e.target; if (!d.dn && !d.rm) return;
+      if (d.rm && !d.sure) { d.sure = 1; b.textContent = '정말 삭제'; return tell('지우면 되돌릴 수 없습니다. 한 번 더 누르면 지워집니다.'); }
+      b.disabled = true;
+      try {
+        need(); const f = x.files.find(y => y.s === (d.dn || d.rm));
+        if (d.dn) { await getFile(id, f, n => tell(`받는 중입니다… ${n}%`)); tell(''); }
+        else { if (upBusy) throw say('자료를 올리는 중입니다. 끝난 뒤 지워 주세요.'); await DB.update({ [`teach/${id}/files/${f.s}`]: null, [`teachFile/${id}/${f.k}`]: null }); toast('자료를 삭제했습니다.'); teachSee(id); }
+      } catch (z) { fail(z); } b.disabled = false;
+    };
+    box.onchange = async e => {
+      const s = e.target.dataset.up, f = e.target.files && e.target.files[0]; if (!s || !f) return; e.target.value = '';
+      try { need(); await putFile(id, s, f, n => tell(`올리는 중입니다… ${n}%. 끝날 때까지 앱을 닫지 마세요.`)); toast(`${FN[s]}를 등록했습니다. 모든 이용자가 볼 수 있습니다.`); if (box.isConnected) teachSee(id); } catch (z) { fail(z); }
+    };
+  }
+  /* ----- 파일: 확장자와 실제 내용이 맞는지 보고, 60만 자씩 나눠 올림. 다 올라간 뒤에만 목록에 나옴 ----- */
+  const TEXT = ['pdf', 'pptx', 'docx', 'xlsx', 'hwp', 'hwpx'], PART = 600000, FMAX = 10485760;
+  const HEAD = { pdf: '25504446', hwp: 'd0cf11e0' };   // 나머지는 모두 zip(504b0304)
+  const read64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => no(r.error); r.readAsDataURL(f); });
+  async function putFile(id, s, f, tell) {
+    const ext = f.name.split('.').pop().toLowerCase();
+    if (upBusy) throw say('다른 자료를 올리는 중입니다. 끝난 뒤 다시 해 주세요.');
+    if (!TEXT.includes(ext)) throw say('PDF, PPTX, DOCX, XLSX, HWP, HWPX 파일만 올릴 수 있습니다.');
+    if (f.size > FMAX) throw say(`파일이 ${mb(f.size)}입니다. 10MB 이하로 줄여 주세요. PPT는 사진을 압축하거나 PDF로 저장하면 작아집니다.`);
+    const top = [...new Uint8Array(await f.slice(0, 4).arrayBuffer())].map(b => b.toString(16).padStart(2, '0')).join('');
+    if (top !== (HEAD[ext] || '504b0304')) throw say('파일을 확인할 수 없습니다. 암호나 문서보안이 걸려 있으면 풀고 올려 주세요.');
+    upBusy = true; const k = DB.key(), old = (((teach || {})[id] || {}).files || {})[s]; let sent = 0;
+    try {
+      const t = await read64(f), n = Math.ceil(t.length / PART); tell(0);
+      for (let i = 0; i < n; i++) { need(); await DB.update({ [`teachFile/${id}/${k}/c${i}`]: t.slice(i * PART, (i + 1) * PART) }); sent++; tell(Math.round((i + 1) / n * 100)); }
+      await DB.update({ [`teach/${id}/files/${s}`]: { k, name: f.name.slice(0, -ext.length - 1).replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').trim().slice(0, 90) + '.' + ext, size: f.size, n, by: authUser.uid, at: DB.now() }, ...(old && { [`teachFile/${id}/${old.k}`]: null }) });
+    } catch (e) { if (sent) DB.update({ [`teachFile/${id}/${k}`]: null }).catch(() => {}); throw e; } finally { upBusy = false; }
+  }
+  async function getFile(id, f, tell) {
+    const a = []; let size = 0;
+    for (let i = 0; i < f.n; i++) { const c = await once(`teachFile/${id}/${f.k}/c${i}`); if (typeof c !== 'string') throw say('자료가 바뀌었습니다. 창을 닫고 다시 열어 주세요.'); const b = Uint8Array.from(atob(c), z => z.charCodeAt(0)); a.push(b); size += b.length; tell(Math.round((i + 1) / f.n * 100)); }
+    if (size !== f.size) throw say('자료를 끝까지 받지 못했습니다. 다시 눌러 주세요.');
+    const u = URL.createObjectURL(new Blob(a, { type: 'application/octet-stream' })), l = document.createElement('a');   // 브라우저 안에서 열지 않고 저장만
+    l.href = u; l.download = f.name; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+  }
+  addEventListener('beforeunload', e => { if (upBusy) e.preventDefault(); });
+
+  function teachDate(id) {
+    const x = teachOf(id), p = x.plan || { d1: workday(monEnd(qMon(x.q, 0))), d2: workday(monEnd(qMon(x.q, 1))), d3: workday(qMon(x.q, 2) + '-20'), tm: '15:00' }, lo = qMon(x.q, 0) + '-01', hi = monEnd(qMon(x.q, 2));
+    const day = (k, t) => html`<label>${t}<input name="${k}" type="date" value="${p[k]}" min="${lo}" max="${hi}" required></label>`;
+    openDlg(html`<form id="f"><h2>전문강사 일정</h2><p>${chip(x.site)} ${x.name}<br><span class="hint">${qName(x.q)} · ${x.topic}</span></p>${day('d1', '자료조사 마감')}${day('d2', '강의 자료 완성')}<div class="two">${day('d3', '발표일')}<label>발표 시간<input name="tm" type="time" value="${p.tm}" required></label></div>
+      <label>발표 장소 <small>(선택)</small><input name="place" value="${p.place}" maxlength="60" placeholder="예: 9단지 안전교육장"></label><p class="hint">저장하면 스케줄 달력에 자동으로 나옵니다.</p>${formEnd()}</form>`);
+    onSubmit($('#f'), async d => {
+      need(); if (d.d1 >= d.d2 || d.d2 >= d.d3) throw say('자료조사 마감, 강의 자료 완성, 발표일 순서로 날짜를 정해 주세요.'); const h = ['d1', 'd2', 'd3'].find(k => HOL[d[k]]); if (h) throw say(`${dName(d[h])}은 ${HOL[d[h]]}입니다. 다른 날로 정해 주세요.`);
+      await DB.update({ [`teach/${id}/plan`]: { d1: d.d1, d2: d.d2, d3: d.d3, tm: d.tm, place: d.place.trim() || null, by: authUser.uid, byName: me.name, at: DB.now() } }); showOn(d.d3); dlg.close(); toast('일정을 저장했습니다. 스케줄 달력에도 나옵니다.');
+    });
+  }
+  function teachQa(id) {
+    const x = teachOf(id);
+    openDlg(html`<form id="f"><h2>발표 Q&A</h2><p>${x.topic}</p><label>질문과 답<textarea name="text" rows="9" maxlength="2000" required placeholder="질문: &#10;답: ">${x.qa && x.qa.text}</textarea></label><p class="hint">승인된 모든 이용자에게 보입니다. 질문한 사람의 이름은 적지 마세요.</p>${formEnd(x.qa && id)}</form>`);
+    const f = $('#f'); bindDel(f, `teach/${id}/qa`);
+    onSubmit(f, async d => { need(); if (!d.text.trim()) throw say('질문과 답을 적어 주세요.'); await DB.update({ [`teach/${id}/qa`]: { text: d.text.trim(), by: authUser.uid, byName: me.name, at: DB.now() } }); dlg.close(); toast('Q&A를 저장했습니다.'); });
+  }
+  const kindT = u => u.title === TK.H ? 'H' : 'A';
+  const teachers = k => list(users).filter(u => u.status === 'approved' && u.site === k && TITLES.includes(u.title)).sort((a, b) => a.title.localeCompare(b.title) || a.name.localeCompare(b.name));
+  function teachSet(id) {
+    const x = teachOf(id), q = id.slice(0, 6), k = id.slice(7), us = teachers(k); if (x && !us.some(u => u.id === x.uid)) us.unshift({ id: x.uid, name: x.name, title: TK[x.kind] });
+    if (!us.length) return toast(`${site(k).name}에 승인된 안전·보건관리자가 없습니다.`, true);
+    openDlg(html`<form id="f"><h2>전문강사 ${x ? '변경' : '지정'}</h2><p>${chip(k)} ${qName(q)}</p><label>강사<select name="u">${us.map(u => html`<option value="${u.id}" ${x && u.id === x.uid && new Raw('selected')}>${u.name} (${u.title})</option>`)}</select></label>
+      <label>주제<select name="t"></select></label><label class="t2">주제 직접 입력<input name="own" maxlength="80"></label><p class="hint" id="tb"></p>${x && html`<p class="hint">지정을 삭제하면 이 강사의 일정, 자료, Q&A도 함께 지워집니다.</p>`}${formEnd(x && id)}</form>`);
+    const f = $('#f'), who = () => us.find(u => u.id === f.u.value), pool = () => TOPIC[kindT(who())], line = () => { const o = !f.t.value; f.own.closest('label').hidden = !o; f.own.required = o; const t = pool().find(y => y[0] === f.t.value); $('#tb').textContent = t ? `근거: ${t[1]}` : who().title === TK.H ? '보건 관련 주제로 적어 주세요.' : '보건을 뺀 안전 주제로 적어 주세요.'; };
+    const fill = v => { put(f.t, html`${pool().map(y => html`<option ${y[0] === v && new Raw('selected')}>${y[0]}</option>`)}<option value="" ${v != null && !pool().some(y => y[0] === v) && new Raw('selected')}>직접 입력</option>`); line(); };
+    if (x && !TOPIC[x.kind].some(y => y[0] === x.topic)) f.own.value = x.topic;
+    fill(x ? x.topic : null); f.u.onchange = () => { f.own.value = ''; fill(null); }; f.t.onchange = line;
+    bindDel(f, { ['teach/' + id]: null, ['teachFile/' + id]: null });
+    onSubmit(f, async d => {
+      need(); const u = who(), topic = (d.t || d.own).trim(), t = pool().find(y => y[0] === topic); if (!topic) throw say('주제를 적어 주세요.');
+      if (!x && teachOf(id)) throw say('방금 다른 창에서 지정했습니다. 닫고 다시 확인해 주세요.');
+      const swap = !x || u.id !== x.uid; if (x && swap && (x.files.length || x.qa)) throw say('이미 등록한 자료나 Q&A가 있어 강사를 바꿀 수 없습니다.');
+      const p = `teach/${id}/`; await DB.update({ ...(swap && { [p + 'uid']: u.id, [p + 'name']: u.name, [p + 'kind']: kindT(u) }), [p + 'topic']: topic, [p + 'base']: t ? t[1] : null, [p + 'by']: authUser.uid, [p + 'at']: DB.now() });
+      F.tq = q; dlg.close(); toast('전문강사를 저장했습니다.'); render();
+    });
+  }
+  /* 분기 편성: 현장마다 적게 맡은 사람부터, 한 분기 안에서 안전·보건이 고르게, 주제는 적게 쓴 것부터 */
+  function makeTeach(ids, q0, n) {
+    const old = teachList(), all = [...old], out = [], cnt = (f, a = all) => a.filter(f).length, last = u => (all.filter(x => x.uid === u.id).map(x => x.q).sort().pop() || '');
+    for (let i = 0; i < n; i++) { const q = qStep(q0, i); for (const k of CFG.order) {
+      if (all.some(x => x.q === q && x.site === k)) continue;
+      const same = c => cnt(x => x.q === q && x.kind === c), u = teachers(k).filter(y => ids.has(y.id)).sort((a, b) => cnt(x => x.uid === a.id) - cnt(x => x.uid === b.id) || last(a).localeCompare(last(b)) || same(kindT(a)) - same(kindT(b)))[0]; if (!u) continue;
+      const c = kindT(u), used = t => cnt(x => x.topic === t[0]), t = TOPIC[c].filter(y => (!y[2] || y[2].includes(q[5])) && !all.some(x => x.q === q && x.topic === y[0])).sort((a, b) => used(a) - used(b) || !!b[2] - !!a[2])[0];
+      const r = { id: `${q}_${k}`, q, site: k, uid: u.id, name: u.name, kind: c, topic: t[0], base: t[1] }; out.push(r); all.push(r);
+    } }
+    return { out, left: CFG.order.flatMap(teachers).filter(u => ids.has(u.id) && !all.some(x => x.uid === u.id)) };
+  }
+  function teachPlan() {
+    const q0 = nowQ(), q = qOf(today()), us = CFG.order.map(k => [k, teachers(k)]), none = us.filter(([, a]) => !a.length).map(([k]) => site(k).name);
+    openDlg(html`<form id="f"><h2>전문강사 분기 편성</h2><div class="two"><label>시작 분기<select name="q">${[0, 1, 2, 3, 4].map(i => qStep(q, i)).map(v => html`<option value="${v}" ${v === q0 && new Raw('selected')}>${qName(v)}</option>`)}</select></label><label>편성할 분기 수<select name="n">${[1, 2, 3, 4, 5, 6, 8, 12].map(n => html`<option value="${n}" ${n === 4 && new Raw('selected')}>${n}개 분기</option>`)}</select></label></div>
+      ${us.filter(([, a]) => a.length).map(([k, a]) => html`<fieldset class="saws"><legend class="lb">${site(k).name}</legend>${a.map(u => html`<label class="check"><input type="checkbox" name="p" value="${u.id}" checked><span>${u.name} <small>${u.title}</small></span></label>`)}</fieldset>`)}
+      <p class="hint">제외할 사람은 체크를 푸세요. 직책이 안전관리자·보건관리자인 승인된 이용자만 나옵니다. 이미 지정한 자리는 그대로 둡니다.${none.length > 0 && ` 대상자가 없는 현장: ${none.join(', ')}`}</p><div id="pv" class="pv" aria-live="polite"></div>${formEnd()}</form>`);
+    const f = $('#f'), make = () => makeTeach(new Set([...f.querySelectorAll('[name=p]:checked')].map(c => c.value)), f.q.value, +f.n.value);
+    const show = () => { const { out, left } = make(); put($('#pv'), html`${[...new Set(out.map(x => x.q))].map(v => html`<p><b>${qName(v)}</b></p>${out.filter(x => x.q === v).map(x => html`<p>${site(x.site).name} ${x.name} (${x.kind === 'H' ? '보건' : '안전'}): ${x.topic}</p>`)}`)}${!out.length && html`<p class="hint">새로 지정할 자리가 없습니다.</p>`}${left.length > 0 && html`<p class="hint">이번에 들어가지 못한 사람 ${left.length}명: ${left.map(u => u.name).join(', ')}. 분기 수를 늘리면 들어갑니다.</p>`}`); };
+    f.addEventListener('change', show); show();
+    onSubmit(f, async () => { need(); const { out } = make(); if (!out.length) throw say('새로 지정할 자리가 없습니다.'); await DB.update(Object.fromEntries(out.map(x => ['teach/' + x.id, { uid: x.uid, name: x.name, kind: x.kind, topic: x.topic, base: x.base, by: authUser.uid, at: DB.now() }]))); F.tq = out[0].q; dlg.close(); render(); toast(`전문강사 ${out.length}명을 편성했습니다.`); });
+  }
+  const TEACH_ACT = { tq: n => { F.tq = qStep(nowQ(), +n); keep(viewTeach); }, teachGo: q => { F.tq = q; goTab('teach'); }, teachSee, teachSet, teachPlan };
+
   /* ===== SOS 지원 요청 =====
      요청·회신·해제는 관리자 권한을 받은 사람만. 일반 이용자는 우리 현장 요청을 보고 지원 취소만 함(서버 규칙도 같음). 사고 내용은 받지 않음: 인원·물자·모일 위치만 */
   const chief = () => admin || mgr;
@@ -1936,7 +2116,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 50;   // sw.js 의 CACHE 번호와 같게
+  const VER = 51;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = hq() ? [
@@ -1996,7 +2176,7 @@
 
   /* ===== 누름 처리 ===== */
   const ACT = {
-    ...PLAN_ACT, ...LEARN_ACT,
+    ...PLAN_ACT, ...LEARN_ACT, ...TEACH_ACT,
     reload: () => location.reload(), myEdit, myPw, howInstall, howNotify: () => how('알림 켜는 방법', notifyBox()), toLoans: () => { F.loan = 'open'; goTab('loans'); }, mine: () => { F.site = hq() ? 'all' : mySite(); goTab('items'); },
     bulk: () => bulkForm(admin && F.site !== 'all' && !draft ? F.site : ''), add: () => itemForm(null, admin && F.site !== 'all' ? F.site : ''), edit: id => itemForm(id), move: moveForm, hist, gateSee: id => gateCard(...id.split('|')), gateAdd: k => { const go = !gateAt; gateAt = null; placing = false; if (go) { if (off(k) && !photos[k]) return toast('현장 전경사진을 먼저 등록해야 게이트를 표시할 수 있습니다.', true); gateAt = { site: k }; F.map = k; spotKey = null; } viewMap(); }, place: () => { gateAt = null; placing = !placing; spotKey = null; if (placing && !admin) F.map = mySite(); if (placing && off(F.map) && !photos[F.map]) { placing = false; toast('현장 전경사진을 먼저 등록해야 자리를 표시할 수 있습니다. 자재 등록은 ‘자재’에서 할 수 있습니다.', true); } viewMap(); },
     fit: id => fitForm(id), spotMove: id => { gateAt = null; placing = id; F.map = id.split('|')[0]; viewMap(); scrollTo(0, 0); }, layer: id => { layer = id; placing = false; viewMap(); },
@@ -2032,7 +2212,7 @@
   dlg.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { dlg.close(); goTab(b.dataset.go); } });
   app.addEventListener('toggle', e => { const id = e.target.dataset && e.target.dataset.h; if (id) openHz[e.target.open ? 'add' : 'delete'](id); }, true);
   app.addEventListener('change', async e => {
-    if (e.target.matches('[data-view]')) { F.view = e.target.value; keep(tab === 'dash' ? viewDash : tab === 'sched' ? viewSched : tab === 'learn' ? viewLearn : viewHaz); return; }
+    if (e.target.matches('[data-view]')) { F.view = e.target.value; keep(tab === 'dash' ? viewDash : tab === 'sched' ? viewSched : tab === 'learn' ? viewLearn : tab === 'teach' ? viewTeach : viewHaz); return; }
     if (e.target.matches('[data-hdate]')) { if (e.target.value) { F.hd = e.target.value; keep(viewHaz); } return; }
     const id = e.target.dataset.move; if (!id) return;
     const v = e.target.value; e.target.blur();
