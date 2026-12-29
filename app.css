@@ -297,9 +297,10 @@ dialog:has(.mapbig) { width: min(1080px, calc(100vw - 16px)); } .mapbig .map svg
 /* 대시보드 위치도: 첫 화면을 거의 채움. 현장마다 한 칸(위 3곳, 아래 2곳) */
 .seg :is([data-site=S], [data-focus=S], [data-led=S], [data-site=I], [data-focus=I], [data-led=I]) { white-space: normal; line-height: 1.25; }
 @media (min-width: 768px) { .seg :is([data-site=S], [data-focus=S], [data-led=S], [data-site=I], [data-focus=I], [data-led=I]) { flex: 0 0 auto; width: 118px; } .filter .seg { flex: 0 0 auto; min-width: 440px; } }
-/* 위치도의 현장 선택: 여섯 칸 모두 같은 크기(휴대폰 2칸씩, 넓은 화면 한 줄) */
-.seg:has([data-focus]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 1px; background: var(--line); } .seg button[data-focus] { width: auto; min-width: 0; border: 0; } .seg button[data-focus]:not([aria-pressed=true]) { background: #fff; }
-@media (min-width: 768px) { .seg:has([data-focus]) { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+/* 현장 선택(위치도·자재·대장): 모든 칸 같은 크기. 휴대폰 2칸씩, 넓은 화면 한 줄 */
+.seg:has(:is([data-site], [data-focus], [data-led])) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 1px; background: var(--line); } .seg button:is([data-site], [data-focus], [data-led]) { width: auto; min-width: 0; border: 0; } .seg button:is([data-site], [data-focus], [data-led]):not([aria-pressed=true]) { background: #fff; }
+.seg:has([data-led])::after { content: ""; background: #fff; }   /* 다섯 칸이라 남는 자리 */
+@media (min-width: 768px) { .seg:has(:is([data-site], [data-focus], [data-led])) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } .seg:has([data-led])::after { content: none; } .filter .seg { grid-column: 1 / -1; min-width: 0; } .filter:not(.two) { grid-template-columns: 1fr 160px; } }
 #dMaps .bh .seg { width: min(100%, 320px); }
 .mapg { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); } .mp { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; margin: 0; min-width: 0; min-height: 0; } .mp figcaption { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 36px; font-size: 15px; line-height: 1.3; word-break: keep-all; } .mp figcaption .btn { flex: none; }
 .mp .map svg { aspect-ratio: auto; height: min(68vw, 52dvh); } .mapg:not(.all) .map svg { height: min(96vw, 64dvh); }
