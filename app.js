@@ -15,7 +15,9 @@
   const nameW = k => k === 'I' ? html`용현학익1블럭<wbr>부지조성공사` : k === 'S' ? html`송도역세권구역<wbr>도시개발사업<wbr>부지조성공사` : site(k).name;   // 좁은 곳에서는 두 줄로
   const chip = k => html`<span class="chip s${k}">${nameW(k)}</span>`;
   const when = t => t ? new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
-  const tel = p => p ? html`<a class="tel" href="tel:${p}">${p}</a>` : '';
+  /* 전화번호는 적은 모양과 상관없이 010-0000-0000 으로 보임 */
+  const telNo = p => { const d = String(p || '').replace(/\D/g, ''); return /^01\d{8,9}$/.test(d) ? d.replace(/^(\d{3})(\d+)(\d{4})$/, '$1-$2-$3') : p; };
+  const tel = p => p ? html`<a class="tel" href="tel:${p}">${telNo(p)}</a>` : '';
   const today = () => new Date().toLocaleDateString('sv-SE');           // 2026-12-24
   const dayOf = s => s ? `${+s.slice(5, 7)}. ${+s.slice(8, 10)}.${s.length > 10 ? ' ' + s.slice(11, 16) : ''}` : '';
   const isOut = l => l.status === 'lent' || l.status === 'ret';
@@ -468,7 +470,7 @@
       <div class="nm"><b>${i.name}</b><span class="sub">${chip(i.site)} ${i.cat}</span></div>
       <div class="qt ${f <= 0 ? 'zero' : ''}"><b>${f}</b><span>/ ${i.qty}${i.unit}</span>${i.lent > 0 && html`<small>대여 중 ${i.lent}</small>`}${held[i.id] > 0 && html`<small>인계 대기 ${held[i.id]}</small>`}</div>
       <div class="pl">${i.place}${i.x || i.px != null || gateAs(i.site, i.place) ? html` <button class="link" data-act="where" data-id="${i.id}">지도</button>` : ''}${i.memo && html`<small>${i.memo}</small>`}<small>${when(i.at)} ${i.byName}</small>${using(i.id)}</div>
-      <div class="ac ${canEdit(i) && i.site !== mySite() && 'w3'}">${i.site !== mySite() && !hq() ? html`<button class="btn main sm" data-act="borrow" data-id="${i.id}" ${av <= 0 && new Raw('disabled')}>${av > 0 ? '대여 요청' : '잔여 수량 없음'}</button>` : ''}
+      <div class="ac">${i.site !== mySite() && !hq() ? html`<button class="btn main sm" data-act="borrow" data-id="${i.id}" ${av <= 0 && new Raw('disabled')}>${av > 0 ? '대여 요청' : '잔여 없음'}</button>` : ''}
         ${canEdit(i) && html`<button class="btn main sm" data-act="move" data-id="${i.id}">반입·반출</button><button class="btn sm" data-act="edit" data-id="${i.id}">수정</button>`}</div></li>`;
   }
   function drawItems() {
@@ -933,7 +935,7 @@
   /* 지도 아래: 현장마다 카드 하나에 위치와 물품·수량 */
   function spotList() {
     const gl = F.map === 'all' ? [] : gateList(F.map);
-    put($('#spot'), html`<h3>위치별 물품·수량</h3><div class="sites">${maps.map(({ k }) => {
+    put($('#spot'), html`<h3>위치별 물품·수량</h3><div class="sites ${F.map === 'all' && 'all'}">${maps.map(({ k }) => {
       const a = rows.filter(s => s.site === k);
       return html`<section class="sc"><header><b><i class="sw s${k}"></i>${nameW(k)}</b>${a.length > 0 && html`<small>위치 ${a.length}곳 · 자재 ${a.reduce((n, s) => n + s.a.length, 0)}종</small>`}</header>
         ${a.length ? html`<ul>${a.map(s => html`<li><button data-spot="${s.key}" class="${s.key === spotKey && 'on'}"><b>${s.place}${s.no && html` <i class="nopos">자리 미지정</i>`}</b><dl>${s.a.map(i => html`<div><dt>${i.name}</dt><dd>${free(i)}${i.unit}</dd></div>`)}</dl></button></li>`)}</ul>` : html`<p class="hint">등록된 자재가 없습니다.</p>`}</section>`;
@@ -1139,7 +1141,7 @@
     if (offLog) offLog(); logs = null;
     put($('#main'), html`<div class="mhead"><h2>자재 반입·반출 대장</h2><div class="ac"><button class="btn" data-act="csv">엑셀 저장</button><button class="btn" data-act="print">인쇄</button></div></div>
       <div class="seg" role="group" aria-label="현장">${CFG.order.map(k => html`<button data-led="${k}" aria-pressed="${F.led === k}">${nameW(k)}</button>`)}</div>
-      <div class="filter two"><select id="lm" aria-label="기간"></select><input id="lq" type="search" placeholder="품명·사유로 찾기" aria-label="대장에서 찾기" value="${F.ledQ}"></div>
+      <div class="filter two"><input id="lq" type="search" placeholder="품명·사유로 찾기" aria-label="대장에서 찾기" value="${F.ledQ}"><select id="lm" aria-label="기간"></select></div>
       <div id="ledger"><p class="empty" role="status">불러오는 중입니다…</p></div>`);
     $('#lm').onchange = e => { F.ledM = e.target.value; drawLedger(); };
     $('#lq').oninput = e => { F.ledQ = e.target.value; drawLedger(); };
@@ -1894,7 +1896,7 @@
   const editText = e => [['휴대폰', 'phone'], ['직책', 'title']].filter(([, k]) => e[k + 0] !== e[k + 1]).map(([t, k]) => `${t} ${e[k + 0] || '없음'} → ${e[k + 1] || '없음'}`).join(', ');
   const editRow = e => {
     const u = users[e.uid] || { name: '지운 이용자' }, same = ['phone', 'title'].every(k => u[k] === e[k + 1]);
-    return html`<li><div class="nm"><b>${u.name}</b>${u.site && html`<span class="sub">${chip(u.site)} 사번 ${u.sabun}</span>`}</div><div class="pl">${editText(e)}<small>${when(e.at)}${e.ok && ` · ${e.ok === 'ok' ? '확인함' : '되돌림'}`}</small></div>
+    return html`<li class="er"><div class="nm"><b>${u.name}</b>${u.site && html`<span class="sub">사번 ${u.sabun}</span>`}</div><div class="pl">${editText(e)}<small>${u.site && `${site(u.site).name} · `}${when(e.at)}${e.ok && ` · ${e.ok === 'ok' ? '확인함' : '되돌림'}`}</small></div>
       <div class="ac">${!e.ok && html`<button class="btn main sm" data-act="edOk" data-id="${e.uid}/${e.id}">확인</button>${same && html`<button class="btn sm" data-act="edBack" data-id="${e.uid}/${e.id}">되돌리기</button>`}`}</div></li>`;
   };
   function userForm(id) {
@@ -1908,7 +1910,7 @@
   function viewAdmin() {
     const ed = editList(), news = ed.filter(e => !e.ok), old = ed.filter(e => e.ok).slice(0, 30), wasOpen = !!$('#edOld[open]');
     const all = list(users).sort((a, b) => a.site.localeCompare(b.site) || a.name.localeCompare(b.name, 'ko'));
-    const info = (u, bare) => html`<div class="nm"><b>${u.name}</b><span class="sub">${!bare && chip(u.site)} ${u.title}</span></div><div class="pl">사번 ${u.sabun} ${tel(u.phone)}<small>신청 ${when(u.at)}${u.okBy && ` · ${u.status === 'rejected' ? '거절' : '승인'} ${u.okBy}`}</small></div>`, lead = u => !!(mgrs[u.site] || {})[u.id];
+    const info = u => html`<div class="nm"><b>${u.name}</b><span class="sub">${u.title}</span></div><div class="pl"><span class="sb">사번 ${u.sabun}</span>${tel(u.phone)}<small>신청 ${when(u.at)}${u.okBy && ` · ${u.status === 'rejected' ? '거절' : '승인'} ${u.okBy}`}</small></div>`, lead = u => !!(mgrs[u.site] || {})[u.id];
     const mover = u => html`<select data-move="${u.id}" aria-label="${u.name} 소속">${[...CFG.order, HQ].map(k => html`<option value="${k}" ${k === u.site && new Raw('selected')}>${k === HQ ? '본사 담당자 (보기 전용)' : site(k).name}</option>`)}</select>`;
     const w = pending(), rest = all.filter(u => u.status !== 'pending');
     /* 이용자는 현장별로 묶음: 현장 관리자 먼저, 이용 중지·거절은 뒤로. 접어 둔 현장은 다시 그려도 접힌 채로 */
@@ -1917,13 +1919,13 @@
     put($('#main'), html`<div class="mhead"><h2>가입 승인</h2></div>
       ${admin && html`<p class="hint">소속을 ‘본사 담당자’로 두면 모든 현장의 자료를 볼 수 있고, 등록과 수정은 할 수 없습니다.</p>`}${!admin && html`<p class="hint">${site(mySite()).name} 현장 관리자입니다. 우리 현장의 안전관리자와 보건관리자 가입을 승인할 수 있습니다.</p>`}
       <section><h3>승인 대기${w.length > 0 && html` <span class="num">${w.length}</span>`}</h3>
-      ${w.length ? html`<ul class="users">${w.map(u => html`<li>${info(u)}<div class="ac">${admin && mover(u)}${canOk(u) ? html`<button class="btn main sm" data-act="ok" data-id="${u.id}">${u.site === HQ ? '본사 담당자로 승인' : '승인'}</button><button class="btn sm" data-act="reject" data-id="${u.id}">거절</button>` : html`<span class="hint">${CFG.approver} 승인 대상</span>`}</div></li>`)}</ul>` : html`<p class="empty">기다리는 신청이 없습니다.</p>`}</section>
+      ${w.length ? html`<ul class="users">${w.map(u => html`<li class="pd">${info(u)}<div class="ac">${admin && mover(u)}${canOk(u) ? html`<button class="btn main sm" data-act="ok" data-id="${u.id}">${u.site === HQ ? '본사 담당자로 승인' : '승인'}</button><button class="btn sm" data-act="reject" data-id="${u.id}">거절</button>` : html`<span class="hint">${CFG.approver} 승인 대상</span>`}</div></li>`)}</ul>` : html`<p class="empty">기다리는 신청이 없습니다.</p>`}</section>
       ${news.length > 0 && html`<section><h3>정보를 수정한 사람 <span class="num">${news.length}</span></h3><ul class="users">${news.map(editRow)}</ul></section>`}
       <section><h3>이용자 <span class="num">${rest.filter(u => u.status === 'approved').length}</span></h3>
       ${groups.map(({ k, a }) => { const n = a.filter(u => u.status === 'approved').length; return html`<details class="sc site-users" data-k="${k}" ${!shutG.includes(k) && new Raw('open')}><summary><b><i class="sw s${k}"></i>${k === HQ ? '본사 담당자' : nameW(k)}</b><small>이용 중 ${n}명${a.length > n && ` · 중지·거절 ${a.length - n}명`}</small></summary>
-      ${a.length ? html`<ul class="users">${a.map(u => !admin ? html`<li class="${u.status !== 'approved' && 'dim'}">${info(u, true)}<div class="ac"><span class="hint">${{ approved: '이용 중', blocked: '이용 중지', rejected: '거절' }[u.status]}</span></div></li>` : html`<li class="${u.status !== 'approved' && 'dim'}">${info(u, true)}<div class="ac">${lead(u) && u.id !== authUser.uid && html`<b class="lead">현장 관리자</b>`}${u.site === HQ && html`<b class="lead">본사 담당자</b>`}
+      ${a.length ? html`<ul class="users">${a.map(u => !admin ? html`<li class="${u.status !== 'approved' && 'dim'}">${info(u)}<div class="ac"><span class="hint">${{ approved: '이용 중', blocked: '이용 중지', rejected: '거절' }[u.status]}</span></div></li>` : html`<li class="${u.status !== 'approved' && 'dim'}">${info(u)}<div class="ac">${u.id === authUser.uid && html`<b class="lead">총괄 관리자</b>`}${lead(u) && u.id !== authUser.uid && html`<b class="lead">현장 관리자</b>`}${u.site === HQ && html`<b class="lead">본사 담당자</b>`}
         ${mover(u)}
-        ${u.id === authUser.uid ? html`<span class="hint">총괄 관리자</span>` : u.status === 'approved' ? html`${u.site !== HQ && html`<button class="btn sm" data-act="${lead(u) ? 'mgrOff' : 'mgrOn'}" data-id="${u.id}">${lead(u) ? '관리자 권한 해제' : '관리자 권한 부여'}</button>`}<button class="btn sm" data-act="userEdit" data-id="${u.id}">정보 수정</button><button class="btn sm" data-act="block" data-id="${u.id}">이용 중지</button>` : html`<span class="hint">${u.status === 'blocked' ? '이용 중지' : '거절함'}</span><button class="btn sm" data-act="ok" data-id="${u.id}">승인</button><button class="btn danger sm" data-act="erase" data-id="${u.id}">정보 삭제</button>`}</div></li>`)}</ul>` : html`<p class="hint">이용자가 없습니다.</p>`}</details>`; })}</section>
+        ${u.id === authUser.uid ? '' : u.status === 'approved' ? html`${u.site !== HQ && html`<button class="btn sm" data-act="${lead(u) ? 'mgrOff' : 'mgrOn'}" data-id="${u.id}">${lead(u) ? '관리자 권한 해제' : '관리자 권한 부여'}</button>`}<button class="btn sm" data-act="userEdit" data-id="${u.id}">정보 수정</button><button class="btn sm" data-act="block" data-id="${u.id}">이용 중지</button>` : html`<span class="hint">${u.status === 'blocked' ? '이용 중지' : '거절함'}</span><button class="btn sm" data-act="ok" data-id="${u.id}">승인</button><button class="btn danger sm" data-act="erase" data-id="${u.id}">정보 삭제</button>`}</div></li>`)}</ul>` : html`<p class="hint">이용자가 없습니다.</p>`}</details>`; })}</section>
       ${old.length > 0 && html`<details id="edOld" ${wasOpen && new Raw('open')}><summary>지난 정보 수정 내역 ${old.length}건</summary><ul class="users">${old.map(editRow)}</ul></details>`}`);
   }
   async function setUser(id, status, m) {
@@ -1934,7 +1936,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 48;   // sw.js 의 CACHE 번호와 같게
+  const VER = 49;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = hq() ? [
@@ -1952,7 +1954,7 @@
         <section class="pcard s${s}">
           <div class="pname"><b>${me.name}</b> <span>${me.title || '직책 없음'}</span></div>
           <p class="psite">${site(s).full}${admin ? ' · 총괄 관리자' : mgr ? ' · 현장 관리자' : hq() && ' 담당자 · 보기 전용'}</p>
-          <dl class="kv"><dt>사번</dt><dd>${me.sabun}</dd><dt>휴대폰</dt><dd>${me.phone || '없음'}</dd></dl>
+          <dl class="kv"><dt>사번</dt><dd>${me.sabun}</dd><dt>휴대폰</dt><dd>${telNo(me.phone) || '없음'}</dd></dl>
           <div class="ac"><button class="btn sm" data-act="myEdit">연락처·직책 수정</button><button class="btn sm" data-act="myPw">비밀번호 변경</button></div>
         </section>
         <section class="pbox"><h3>${hq() ? '전체 현장 현황' : '우리 현장 현황'}</h3>

@@ -333,3 +333,29 @@ dialog:has(.mapbig) { width: min(1080px, calc(100vw - 16px)); } .mapbig .map svg
 .bar .link.go { min-height: 44px; border: 0; background: none; }
 /* 이용자: 현장별 묶음 */
 .site-users { margin: 0 0 12px; padding: 0; } .site-users summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 48px; padding: 12px 16px; background: var(--bg); cursor: pointer; list-style: none; } .site-users summary::-webkit-details-marker { display: none; } .site-users summary b { line-height: 1.35; word-break: keep-all; } .site-users summary small { margin-left: auto; color: var(--sub); font-size: 14px; } .site-users summary::after { content: "접기"; font-size: 14px; text-decoration: underline; } .site-users:not([open]) summary::after { content: "펼치기"; } .site-users[open] summary { border-bottom: 1px solid var(--line); } .site-users .users { border: 0; border-radius: 0; }
+/* 버전 49: 줄 맞춤. 칸의 자리와 너비를 고정하고, 해당하는 버튼이 없으면 그 칸을 비워 둠 */
+.sb { display: inline-block; min-width: 96px; } #main .filter { gap: 16px 12px; } .sites { align-items: stretch; }
+.users .nm, .users .pl { min-width: 0; overflow-wrap: anywhere; } .users select { width: 100%; min-width: 0; text-overflow: ellipsis; } .users .lead { justify-self: start; white-space: nowrap; }
+.users .ac { display: grid; grid-template-columns: 1.6fr 1fr 1fr; } .users .ac:empty { display: none; } .users .ac > :where(.lead, .hint, select) { grid-column: 1 / -1; } .users .btn { width: 100%; padding-inline: 6px; word-break: keep-all; line-height: 1.25; }
+.users :is([data-act=mgrOn], [data-act=mgrOff], [data-act=ok], [data-act=edOk]) { grid-column: 1; } .users :is([data-act=userEdit], [data-act=reject], [data-act=edBack]) { grid-column: 2; } .users :is([data-act=block], [data-act=erase]) { grid-column: 3; }
+.item .pl, .item .ac { grid-column: 1 / -1; } .item .ac { display: grid; grid-template-columns: 1fr 1fr .7fr; } .item .ac:empty { display: none; } .item .ac .btn { width: 100%; padding-inline: 4px; } .item :is([data-act=borrow], [data-act=ret]) { grid-column: 1; } .item [data-act=move] { grid-column: 2; } .item [data-act=edit] { grid-column: 3; }
+@media (min-width: 768px) {
+  .items:not(.slim) .item :is(.pl, .ac) { grid-column: auto; }
+  #main .filter.two { grid-template-columns: 1fr 160px; } .mhead .btn { min-height: 44px; padding-block: 4px; }
+  .items:not(.slim) .item, .ihead { grid-template-columns: minmax(0, 1.1fr) 150px minmax(0, 1.3fr) 168px; }
+  .items:not(.slim) .ac { display: grid; grid-template-columns: 96px 64px; gap: 8px; justify-content: end; } .items:not(.slim) .ac:empty { display: none; } .items:not(.slim) .ac .btn { width: 100%; padding-inline: 4px; }
+  .items:not(.slim) :is([data-act=borrow], [data-act=ret]) { grid-column: 1 / -1; } .items:not(.slim) [data-act=move] { grid-column: 1; } .items:not(.slim) [data-act=edit] { grid-column: 2; }
+  .users li { grid-template-columns: 110px minmax(0, 1fr) 144px 84px 84px; gap: 8px 12px; } .users .ac { display: contents; }
+  .users .nm { grid-area: 1 / 1; } .users .pl { grid-area: 1 / 2; } .users .ac > :is(.lead, .hint) { grid-area: 1 / 3 / 2 / -1; } .users .ac > select { grid-area: 2 / 1 / 3 / 3; }
+  .users :is([data-act=mgrOn], [data-act=mgrOff], [data-act=ok], [data-act=edOk]) { grid-area: 2 / 3; } .users :is([data-act=userEdit], [data-act=reject], [data-act=edBack]) { grid-area: 2 / 4; } .users :is([data-act=block], [data-act=erase]) { grid-area: 2 / 5; }
+  .users .er .btn { grid-row: 1; }
+}
+@media (min-width: 700px) { .sites.all { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sites.all .sc:last-child { grid-column: 1 / -1; } }
+@media (min-width: 1000px) { .sites.all { grid-template-columns: repeat(6, minmax(0, 1fr)); } .sites.all .sc { grid-column: span 2; } .sites.all .sc:nth-child(n+4) { grid-column: span 3; } }
+@media (min-width: 1100px) {
+  .items:not(.slim) .item, .ihead { grid-template-columns: minmax(0, 1.1fr) 160px minmax(0, 1.4fr) 264px; }
+  .items:not(.slim) .ac { grid-template-columns: 96px 88px 64px; } .items:not(.slim) :is([data-act=borrow], [data-act=ret]) { grid-column: 1; } .items:not(.slim) [data-act=move] { grid-column: 2; } .items:not(.slim) [data-act=edit] { grid-column: 3; }
+  .users li { grid-template-columns: 110px minmax(214px, 1fr) 92px minmax(0, 1.4fr) 144px 84px 84px; }
+  .users .ac > :is(.lead, .hint) { grid-area: 1 / 3; } .users .pd .ac > .hint { grid-area: 1 / 3 / 2 / -1; } .users .ac > select { grid-area: 1 / 4; } .users .er .pl { grid-area: 1 / 2 / 2 / 5; }
+  .users :is([data-act=mgrOn], [data-act=mgrOff], [data-act=ok], [data-act=edOk]) { grid-area: 1 / 5; } .users :is([data-act=userEdit], [data-act=reject], [data-act=edBack]) { grid-area: 1 / 6; } .users :is([data-act=block], [data-act=erase]) { grid-area: 1 / 7; }
+}
