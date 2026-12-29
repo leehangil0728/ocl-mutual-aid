@@ -209,7 +209,7 @@
   }
 
   /* 로그인 상태가 바뀔 때마다 여기서 시작 */
-  function reset() { known = false; offs.forEach(f => f()); offs = []; items = {}; loans = null; users = {}; MapView.load = null; MapView.src = ''; me = null; admin = false; map = null; edits = null; placing = false; if (offSos) offSos(); offSos = null; sos = null; if (offLog) offLog(); offLog = null; logs = null; F.led = ''; if (offUsers) offUsers(); offUsers = null; mgr = false; mgrs = {}; photos = {}; photoWait = {}; fits = {}; gates = {}; gateAt = null; byItem = {}; held = {}; draft = null; events = null; hz = {}; council = {}; turns = null; tlogs = {}; openHz.clear(); }
+  function reset() { known = false; offs.forEach(f => f()); offs = []; items = {}; loans = null; users = {}; MapView.load = null; MapView.src = ''; me = null; admin = false; map = null; edits = null; placing = false; fars = []; if (offSos) offSos(); offSos = null; sos = null; if (offLog) offLog(); offLog = null; logs = null; F.led = ''; if (offUsers) offUsers(); offUsers = null; mgr = false; mgrs = {}; photos = {}; photoWait = {}; fits = {}; gates = {}; gateAt = null; byItem = {}; held = {}; draft = null; events = null; hz = {}; council = {}; turns = null; tlogs = {}; openHz.clear(); }
   function enter(u) {
     reset(); authUser = u;
     if (dlg.open) dlg.close();
@@ -659,7 +659,7 @@
   }
 
   /* ===== 위치도 =====
-     전체는 항공 위치도, 현장을 고르면 그 현장이 올린 전경사진(없으면 항공 위치도) */
+     전체는 항공 위치도와 그 밖에 있는 현장(송도)의 전경사진, 현장을 고르면 그 현장이 올린 전경사진(없으면 항공 위치도) */
   const pos = (p, i, st = i.site) => { const c = both(st, i); return p ? (c.px == null ? null : [c.px, c.py * p.h / p.w]) : c.x == null ? null : [c.x, c.y]; };
   const unpos = (p, x, y, st) => both(st, p ? { px: Math.min(1000, Math.max(0, Math.round(x))), py: Math.min(1000, Math.max(0, Math.round(y * p.w / p.h))) } : { x, y });
   /* 전경사진과 항공 위치도를 맞춰 둔 현장(siteFit)은 한쪽 자리로 다른 쪽 자리를 계산. 사진에 찍은 자리가 먼저 */
@@ -735,7 +735,7 @@
   function photoOf(k) {
     photoWait[k] = photoWait[k] || new Promise(res => offs.push(onPic('siteMap/' + k, v => {
       photos[k] = v && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v.img) && v.w > 0 && v.h > 0 ? v : null;
-      res(photos[k]); if (tab === 'map' && F.map === k && $('#mapbox')) viewMap(); if (tab === 'dash' && $('#dMaps')) keep(drawDash);
+      res(photos[k]); if (tab === 'map' && (F.map === k || F.map === 'all' && off(k)) && $('#mapbox')) viewMap(); if (tab === 'dash' && $('#dMaps')) keep(drawDash);
     }, e => { console.error(e); photos[k] = null; res(null); if (tab === 'dash' && $('#dMaps')) keep(drawDash); })));
     return photoWait[k].then(() => photos[k]);   // 그사이 바뀌었을 수 있어 늘 지금 사진을 줌
   }
@@ -787,7 +787,7 @@
   }
   const spotSite = () => admin && F.map !== 'all' ? F.map : mySite();   // 새 위치를 넣을 현장
   function viewMap() {
-    const k = F.map, pk = k === 'all' ? mySite() : k, ph = nowPhoto(), none = off(k) && !ph; if (k !== 'all') photoOf(k); if (gateAt && gateAt.site !== k) gateAt = null;
+    const k = F.map, pk = k === 'all' ? mySite() : k, ph = nowPhoto(), none = off(k) && !ph; const farK = k === 'all' ? CFG.order.filter(off) : []; (k === 'all' ? farK : [k]).forEach(photoOf); if (gateAt && gateAt.site !== k) gateAt = null;
     put($('#main'), html`<div class="mhead"><h2>자재 위치도</h2>${!hq() && html`<button class="btn main" data-act="place">${placing ? '취소' : '위치도에 자재 등록'}</button>`}</div>
       ${placing && html`<p class="note" role="status">${placing === true ? `${site(spotSite()).name} 자재가 있는 자리를 누르세요. ${admin ? '이미 있는' : '우리 현장'} 핀이나 게이트를 누르면 그 위치에 물품을 더합니다.` : `‘${placing.split('|')[1]}’의 새 자리를 누르세요.`}</p>`}
       ${gateAt && html`<p class="note" role="status">${site(gateAt.site).name} ${gateAt.id ? `${gates[gateAt.site][gateAt.id].name}의 새` : '게이트가 있는'} 자리를 누르세요. +를 눌러 확대하면 정확합니다.</p>`}
@@ -795,10 +795,17 @@
       ${(k !== 'all' && photos[k] || canPhoto(pk)) && html`<div class="mbar">${k !== 'all' && photos[k] && !off(k) && html`<div class="seg" role="group" aria-label="배경">${[['photo', '전경사진'], ['air', '항공 위치도']].map(([x, n]) => html`<button data-act="layer" data-id="${x}" aria-pressed="${layer === x}">${n}</button>`)}</div>`}
         ${canPhoto(pk) && html`<button class="btn sm" data-act="gateAdd" data-id="${pk}">${gateAt ? '게이트 표시 취소' : k === 'all' ? `${site(pk).name} 게이트 등록` : '게이트 등록'}</button>`}${canPhoto(pk) && html`<label class="btn sm up">${site(pk).name} 전경사진 ${photos[pk] ? '교체' : '등록'}<input type="file" id="phf" accept="image/*"></label>`}${ph && !off(k) && canPhoto(k) && html`<button class="btn sm" data-act="fit" data-id="${k}">전체 지도와 ${fits[k] ? '다시 ' : ''}맞추기</button>`}</div>`}
       ${admin && noPhoto && html`<div class="note"><b>항공 위치도 사진이 아직 없습니다</b><p>‘관리자용’ 폴더의 위치도_사진.jpg를 올리면 승인된 이용자에게만 보입니다.</p><label class="btn main sm up">사진 올리기<input type="file" id="mapf" accept="image/jpeg"></label></div>`}
-      <div class="mapwrap"><div><div id="mapbox"></div>${ph && html`<p class="hint">${site(k).name} 전경사진 · ${when(ph.at)} ${ph.byName} 등록</p>`}</div><section id="spot" aria-live="polite"></section></div>`);
+      <div class="mapwrap"><div><div id="mapbox"></div>${ph && html`<p class="hint">${site(k).name} 전경사진 · ${when(ph.at)} ${ph.byName} 등록</p>`}</div>${farK.length > 0 && html`<div class="fars">${farK.map(x => html`<section class="far"><div class="bh"><h3>${site(x).name}</h3><button class="btn sm" data-focus="${x}">이 현장만 보기</button></div><div id="far${x}"></div></section>`)}</div>`}<section id="spot" aria-live="polite"></section></div>`);
     if (none) put($('#mapbox'), noMap(k));
-    map = none ? { setPins() {} } : MapView($('#mapbox'), { focus: k, photo: ph, onGate: i => placing === true && canEdit(gateOn[i]) ? gateItem(gateOn[i].site, gateOn[i].id) : gateAt || placing ? toast('게이트가 없는 빈 자리를 눌러 주세요.', true) : gateCard(gateOn[i].site, gateOn[i].id), onPick: (x, y) => gateAt ? pickGate(unpos(ph, x, y, k)) : placing && pickSpot(unpos(ph, x, y, placing === true ? spotSite() : placing.split('|')[0])),
-      onPin: n => gateAt ? toast('핀이 없는 빈 자리를 눌러 주세요.', true) : !placing ? showSpot(n) : placing !== true ? toast('핀이 없는 빈 자리를 눌러 주세요.', true) : canEdit(spots[n]) ? spotForm(spots[n]) : showSpot(n) });
+    const tapGate = i => placing === true && canEdit(gateOn[i]) ? gateItem(gateOn[i].site, gateOn[i].id) : gateAt || placing ? toast('게이트가 없는 빈 자리를 눌러 주세요.', true) : gateCard(gateOn[i].site, gateOn[i].id);
+    const tapPin = n => gateAt ? toast('핀이 없는 빈 자리를 눌러 주세요.', true) : !placing ? toSpot(n) : placing !== true ? toast('핀이 없는 빈 자리를 눌러 주세요.', true) : canEdit(spots[n]) ? spotForm(spots[n]) : toSpot(n);
+    map = none ? { setPins() {} } : MapView($('#mapbox'), { focus: k, photo: ph, onGate: tapGate, onPin: tapPin, onPick: (x, y) => gateAt ? pickGate(unpos(ph, x, y, k)) : placing && pickSpot(unpos(ph, x, y, placing === true ? spotSite() : placing.split('|')[0])) });
+    /* 핀 번호는 지도를 넘어 이어짐: n0, g0은 drawPins가 정한 이 지도의 첫 번호 */
+    fars = farK.flatMap(x => {
+      const p = photos[x], o = { k: x, p }; if (!p) { put($('#far' + x), noMap(x)); return []; }
+      o.m = MapView($('#far' + x), { photo: p, onGate: i => tapGate(o.g0 + i), onPin: n => tapPin(o.n0 + n), onPick: (a, b) => placing && (canEdit({ site: x }) ? spotForm({ ...unpos(p, a, b, x), site: x }) : toast('우리 현장 지도에서 자리를 눌러 주세요.', true)) });
+      return [o];
+    });
     if ($('#mapf')) $('#mapf').onchange = e => {
       const r = new FileReader(), f = e.target.files[0]; if (!f) return;
       if (f.size > 2e6) return toast('사진이 너무 큽니다. 2MB 이하로 올려 주세요.', true);
@@ -887,8 +894,8 @@
     const m = {}, key = placing; list(items).filter(i => i.site === key.split('|')[0] && nz(i.place) === nz(key.split('|')[1])).forEach(i => Object.assign(m, at(i.id, c)));
     try { need(); await DB.update(m); placing = false; spotKey = key; viewMap(); toast('위치를 옮겼습니다.'); } catch (x) { toast(x.say || why(x), true); }
   }
-  let spots = [], spotKey = null, lost = [], gateOn = [];
-  function spotsOf(v, ph) {
+  let spots = [], spotKey = null, lost = [], gateOn = [], fars = [];   // fars: '전체'에서 항공 위치도 아래에 붙는 전경사진 지도
+  function spotsOf(v, ph, far) {
     const g = {}, no = {};
     for (const i of list(items)) {
       if (v !== 'all' && i.site !== v) continue;
@@ -897,8 +904,8 @@
     }
     const a_ = Object.values(g), gone = Object.values(no).filter(s => !g[s.key]);
     /* 항공 위치도에 자리가 없는 자재도 빠지지 않게 현장마다 핀 하나로 묶음(위치도 '전체'와 대시보드) */
-    if (tab === 'dash' || !ph && v === 'all' && !placing) for (const k of CFG.order) {
-      if (v === 'all' ? off(k) : k !== v) continue;   // 사진에만 있는 현장은 ‘전체’에 없음
+    if (tab === 'dash' || (far || !ph && v === 'all') && !placing) for (const k of CFG.order) {
+      if (v === 'all' ? off(k) : k !== v) continue;   // 사진에만 있는 현장은 아래에 따로 붙임
       const l = Object.values(no).filter(s => s.site === k); if (!l.length) continue;
       const [x, y] = midPh(k, ph), a = l.flatMap(s => s.a);
       a_.push({ key: 'auto|' + k, auto: true, site: k, x, y, place: `자재 ${a.length}종 (위치 ${l.length}곳)`, a });
@@ -907,17 +914,19 @@
   }
   function drawPins() {
     ({ spots, lost } = spotsOf(F.map, nowPhoto())); gateOn = gatesOn(F.map === 'all' ? CFG.order : [F.map], nowPhoto());
-    map.setPins(spots.map(s => ({ ...s, n: s.a.length, label: `${site(s.site).name} ${s.place}${s.auto ? '' : ` 자재 ${s.a.length}종`}` })), [], gateOn);
+    const pinsOf = a => a.map(s => ({ ...s, n: s.a.length, label: `${site(s.site).name} ${s.place}${s.auto ? '' : ` 자재 ${s.a.length}종`}` }));
+    map.setPins(pinsOf(spots), [], gateOn);
+    for (const o of fars) { const a = spotsOf(o.k, o.p, true).spots, g = gatesOn([o.k], o.p); o.n0 = spots.length; o.g0 = gateOn.length; spots = [...spots, ...a]; gateOn = [...gateOn, ...g]; o.m.setPins(pinsOf(a), [], g); }
     const n = spots.findIndex(s => s.key === spotKey);
     n >= 0 ? showSpot(n) : spotList();
   }
   /* 핀을 고르지 않았을 때: 위치마다 물품과 수량 */
   function spotList() {
     const goods = s => s.a.slice(0, s.auto ? 5 : 99).map(i => `${i.name} ${free(i)}${i.unit}`).join(', ') + (s.auto && s.a.length > 5 ? ` 외 ${s.a.length - 5}종` : '');
-    const gl = (F.map === 'all' ? CFG.order : [F.map]).flatMap(gateList), rest = F.map !== 'all' ? lost : [], far = F.map === 'all' ? CFG.order.filter(off).map(k => [k, list(items).filter(i => i.site === k).length]).filter(x => x[1]) : [], none = off(F.map) && !nowPhoto();
+    const gl = (F.map === 'all' ? CFG.order : [F.map]).flatMap(gateList), rest = F.map !== 'all' ? lost : [], far = F.map === 'all' ? CFG.order.filter(k => off(k) && !photos[k]).map(k => [k, list(items).filter(i => i.site === k).length]).filter(x => x[1]) : [], none = off(F.map) && !nowPhoto();
     put($('#spot'), html`${spots.length ? html`<h3>위치별 물품·수량</h3><ul class="spots">${spots.map((s, n) => html`<li><button data-spot="${n}">${chip(s.site)} <b>${s.place}</b><span>${goods(s)}</span></button></li>`)}</ul>`
       : none ? '' : html`<p class="empty">${F.map === 'all' ? '' : site(F.map).name + ' '}자재 중 이 화면에 표시된 것이 없습니다.${!hq() && ' ‘위치도에 자재 등록’을 누르고 자리를 누르면 핀이 생깁니다.'}</p>`}
-      ${far.length > 0 && html`<h3>전체 지도 밖의 현장</h3><ul class="spots">${far.map(([k, n]) => html`<li><button data-focus="${k}">${chip(k)} <span>자재 ${n}종 · 눌러서 이 현장 위치도 보기</span></button></li>`)}</ul>`}
+      ${far.length > 0 && html`<h3>전경사진이 없는 현장</h3><ul class="spots">${far.map(([k, n]) => html`<li><button data-focus="${k}">${chip(k)} <span>자재 ${n}종 · 눌러서 이 현장 위치도 보기</span></button></li>`)}</ul>`}
       ${rest.length > 0 && html`<h3>아직 표시하지 않은 위치</h3><ul class="spots">${rest.map(s => html`<li class="lost"><div><b>${s.place}</b><span>${goods(s)}</span></div>${canEdit(s) && !none && html`<button class="btn sm" data-act="spotMove" data-id="${s.key}">위치 지정</button>`}</li>`)}</ul>`}
       ${gl.length > 0 && html`<h3>게이트</h3><ul class="gl">${gl.map(g => html`<li><button data-act="gateSee" data-id="${g.site}|${g.id}">${F.map === 'all' && chip(g.site)} ${gk(g)} <b>${g.name}</b>${g.use && html` <span>${g.use}</span>`}${!gateOn.some(o => o.id === g.id) && html` <span>이 지도에는 자리 없음</span>`}</button></li>`)}</ul>`}`);
   }
@@ -953,9 +962,10 @@
       dlg.close(); viewMap(); toast('위치도에 등록했습니다.');
     });
   }
+  const toSpot = n => { showSpot(n); const e = $('#spot'); if (e.getBoundingClientRect().top > innerHeight - 240) e.scrollIntoView({ block: 'nearest' }); };   // 지도가 길어 내용이 화면 밖이면 보이게
   function showSpot(n) {
     const s = spots[n]; if (!s) return; spotKey = s.key;
-    put($('#spot'), html`<h3>${chip(s.site)} ${s.place}</h3>${s.auto && html`<p class="hint">${s.a.some(i => i.px != null) ? '전경사진을 전체 지도와 아직 맞추지 않아 핀을 현장 가운데에 모았습니다.' : '항공 위치도에 자리를 표시하지 않은 자재입니다. 핀은 현장 가운데에 있습니다.'}</p>`}<ul class="items slim">${s.a.map(row)}</ul><div class="ac left"><button class="btn" data-act="spots">위치 목록으로</button>${s.auto ? html`<button class="btn" data-focus="${s.site}">${site(s.site).name} 위치도 보기</button>` : s.gate ? html`<button class="btn" data-act="gateSee" data-id="${s.site}|${s.gate}">게이트 보기</button>` : canEdit(s) && html`<button class="btn" data-act="spotMove" data-id="${s.key}">위치 옮기기</button>`}</div>`);
+    put($('#spot'), html`<h3>${chip(s.site)} ${s.place}</h3>${s.auto && html`<p class="hint">${off(s.site) ? '전경사진에 자리를 표시하지 않은 자재입니다. 핀은 사진 가운데에 있습니다.' : s.a.some(i => i.px != null) ? '전경사진을 전체 지도와 아직 맞추지 않아 핀을 현장 가운데에 모았습니다.' : '항공 위치도에 자리를 표시하지 않은 자재입니다. 핀은 현장 가운데에 있습니다.'}</p>`}<ul class="items slim">${s.a.map(row)}</ul><div class="ac left"><button class="btn" data-act="spots">위치 목록으로</button>${s.auto ? html`<button class="btn" data-focus="${s.site}">${site(s.site).name} 위치도 보기</button>` : s.gate ? html`<button class="btn" data-act="gateSee" data-id="${s.site}|${s.gate}">게이트 보기</button>` : canEdit(s) && html`<button class="btn" data-act="spotMove" data-id="${s.key}">위치 옮기기</button>`}</div>`);
   }
 
   /* ===== 대여 ===== */
@@ -1257,7 +1267,7 @@
     /* 이번 달 일정 */
     const next = upcoming(5), n0 = next[0], D = e => { const n = Math.round((dt(e.on) - dt(d)) / 864e5); return n ? 'D-' + n : '오늘'; };
     put($('#dCal'), html`<div class="bh"><h3>${+d.slice(5, 7)}월 공통 스케줄</h3>${allBtn('sched', '달력')}</div><div class="cal2"><div>
-      ${n0 ? html`<button class="next k${KIND.indexOf(n0.kind)}" data-act="dayGo" data-id="${n0.on}"><small>다음 일정 <span>${n0.kind}</span></small><strong>${D(n0)}</strong><b>${n0.title}${n0.time && ` ${n0.time}`}</b><small>${dName(n0.on)} · ${siteA(n0.site)}</small></button>` : html`<p class="next none">${events === null ? '불러오는 중입니다…' : '예정된 일정이 없습니다.'}</p>`}
+      ${n0 ? html`<button class="next k${kc(n0)}" data-act="dayGo" data-id="${n0.on}"><small>다음 일정 <span>${n0.kind}</span></small><strong>${D(n0)}</strong><b>${n0.title}${n0.time && ` ${n0.time}`}</b><small>${dName(n0.on)} · ${siteA(n0.site)}</small></button>` : html`<p class="next none">${events === null ? '불러오는 중입니다…' : '예정된 일정이 없습니다.'}</p>`}
       <ul class="ups">${next.slice(1).map(e => html`<li><button data-act="dayGo" data-id="${e.on}"><i class="k${kc(e)}"></i><b>${dName(e.on)}</b><span>${e.title}</span><small>${D(e)}</small></button></li>`)}</ul></div>
       <table class="mini"><thead><tr>${[...DOW].map(x => html`<th scope="col">${x}</th>`)}</tr></thead><tbody>${weeks(d.slice(0, 7)).map(w => html`<tr>${w.map(x => html`<td>${x && html`<button class="${x === d && 'now'} ${x < d && 'old'} ${HOL[x] && 'hol'}" title="${HOL[x]}" data-act="dayGo" data-id="${x}" aria-label="${dName(x)} ${HOL[x] || ''} 일정 ${evOn(x).length}건">${+x.slice(8)}<span>${evOn(x).slice(0, 3).map(e => html`<i class="k${kc(e)}"></i>`)}</span></button>`}</td>`)}</tr>`)}</tbody></table></div>`);
     /* 대여·회수 */
@@ -1905,7 +1915,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 44;   // sw.js 의 CACHE 번호와 같게
+  const VER = 45;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = hq() ? [
