@@ -427,7 +427,7 @@
     return html`<li class="item">
       <div class="nm"><b>${i.name}</b><span class="sub">${chip(i.site)} ${i.cat}</span></div>
       <div class="qt ${f <= 0 ? 'zero' : ''}"><b>${f}</b><span>/ ${i.qty}${i.unit}</span>${i.lent > 0 && html`<small>대여 중 ${i.lent}</small>`}${held[i.id] > 0 && html`<small>인계 대기 ${held[i.id]}</small>`}</div>
-      <div class="pl">${i.place}${i.x || i.px != null ? html` <button class="link" data-act="where" data-id="${i.id}">지도</button>` : ''}${i.memo && html`<small>${i.memo}</small>`}<small>${when(i.at)} ${i.byName}</small>${using(i.id)}</div>
+      <div class="pl">${i.place}${i.x || i.px != null || gateAs(i.site, i.place) ? html` <button class="link" data-act="where" data-id="${i.id}">지도</button>` : ''}${i.memo && html`<small>${i.memo}</small>`}<small>${when(i.at)} ${i.byName}</small>${using(i.id)}</div>
       <div class="ac ${canEdit(i) && i.site !== mySite() && 'w3'}">${i.site !== mySite() && !hq() ? html`<button class="btn main sm" data-act="borrow" data-id="${i.id}" ${av <= 0 && new Raw('disabled')}>${av > 0 ? '대여 요청' : '잔여 수량 없음'}</button>` : ''}
         ${canEdit(i) && html`<button class="btn main sm" data-act="move" data-id="${i.id}">반입·반출</button><button class="btn sm" data-act="edit" data-id="${i.id}">수정</button>`}</div></li>`;
   }
@@ -445,11 +445,13 @@
   }
   /* 같은 보관 위치에 이미 찍어 둔 자리가 있으면 물려받음. x·y=항공 위치도, px·py=현장 전경사진(가로·세로 0~1000) */
   function coords(st, place, own) {
+    const g = gateAs(st, place); if (g) return Object.fromEntries(['x', 'y', 'px', 'py'].map(k => [k, g[k] ?? null]));
     const pal = list(items).filter(x => x.site === st && x.place === place), o = {};
     for (const [a, b] of [['x', 'y'], ['px', 'py']]) { const s = own && own[a] != null ? own : pal.find(x => x[a] != null) || {}; o[a] = s[a] == null ? null : s[a]; o[b] = s[b] == null ? null : s[b]; }
     return o;
   }
   function fresh(v) {
+    const g = gateAs(v.site, v.place); if (g) v = { ...v, place: g.name };
     if (list(items).some(x => x.site === v.site && x.name === v.name && x.place === v.place)) throw say(`‘${v.place}’에 ${v.name}이(가) 이미 있습니다. 그 자재의 ‘반입·반출’에서 수량을 늘려 주세요.`);
     const id = DB.key();
     return { ...at(id, { ...v, ...coords(v.site, v.place, v), lent: 0, at: DB.now(), byName: me.name }), ...entry(v.site, id, v.name, v.unit, v.qty, '자재 등록') };
@@ -482,7 +484,8 @@
       ${unitField(i.unit, 'name="unit" required')}</div>
       ${id ? html`<p class="hint">보유 수량 ${i.qty}${i.unit} · 수량은 ‘반입·반출’에서 바꿉니다. 그래야 대장에 남습니다.</p>` : html`<label>보유 수량<input name="qty" type="number" inputmode="numeric" min="1" max="99999" step="1" value="${i.qty}" required></label>`}
       <label>보관 위치<input name="place" value="${i.place}" maxlength="80" required list="places" placeholder="예: 안전교육장 옆 비상물품 컨테이너"></label>
-      <datalist id="places">${[...new Set(list(items).filter(x => x.site === s).map(x => x.place))].map(p => html`<option value="${p}">`)}</datalist>
+      ${gateList(s).length > 0 && html`<div class="gpick" id="gpk" role="group" aria-label="게이트에 있는 자재면 게이트 고르기"><span>게이트에 있으면</span>${gateList(s).map(g => html`<button type="button" class="btn sm" data-g="${g.name}">${g.name}</button>`)}</div>`}
+      <datalist id="places">${placeOpts(s)}</datalist>
       <div class="lb"><span id="pickh">위치도</span>에서 위치 누르기 <small>(선택)</small></div><div id="pick"></div><p class="hint" id="pickt"></p>
       <label>메모<input name="memo" value="${i.memo}" maxlength="200" placeholder="예: 열쇠는 안전팀 보관"></label>
       <p class="err" role="alert"></p>
@@ -493,15 +496,17 @@
     photoOf(s).then(p => {
       if (!f.isConnected) return;
       ph = p; $('#pickh', f).textContent = p ? '현장 전경사진' : '위치도';
-      m = MapView($('#pick', f), { focus: s, photo: p, onPick(x, y) { Object.assign(own, unpos(p, x, y, s)); touched = true; show(); } }); show();
+      m = MapView($('#pick', f), { focus: s, photo: p, onPick(x, y) { const g = gateAs(s, f.place.value); if (g) return toast(`‘${g.name}’에 있는 자재는 게이트 자리에 표시됩니다. 다른 자리에 두려면 보관 위치 이름을 바꿔 주세요.`, true); Object.assign(own, unpos(p, x, y, s)); touched = true; show(); } }); show();
     });
-    const show = () => { if (!m) return; const xy = pos(ph, own, s); m.setPins(xy ? [{ x: xy[0], y: xy[1], site: s }] : []); $('#pickt', f).textContent = xy ? '위치를 표시했습니다. 다시 누르면 옮겨집니다.' : '화면을 끌어서 움직이고, + 로 확대할 수 있습니다.'; };
+    const show = () => { const g = gateAs(s, f.place.value); f.querySelectorAll('[data-g]').forEach(b => b.setAttribute('aria-pressed', !!g && b.dataset.g === g.name)); if (!m) return; const xy = pos(ph, g || own, s); m.setPins(xy ? [{ x: xy[0], y: xy[1], site: s }] : []); $('#pickt', f).textContent = g ? `‘${g.name}’ 자리에 표시됩니다. 게이트를 옮기면 자재도 함께 옮겨집니다.` : xy ? '위치를 표시했습니다. 다시 누르면 옮겨집니다.' : '화면을 끌어서 움직이고, + 로 확대할 수 있습니다.'; };
     /* 이미 등록한 보관 위치를 고르면 지도 위치도 따라옴 */
-    f.place.onchange = () => { const p = coords(s, f.place.value.trim()); if (!touched && (p.x != null || p.px != null)) { own = p; show(); } };
+    if ($('#gpk')) { $('#gpk').onclick = e => { const b = e.target.closest('[data-g]'); if (b) { f.place.value = b.dataset.g; show(); } }; f.place.oninput = show; show(); }
+    f.place.onchange = () => { if (gateAs(s, f.place.value)) return show(); const p = coords(s, f.place.value.trim()); if (!touched && (p.x != null || p.px != null)) { own = p; show(); } };
     onSubmit(f, async d => {
       need();
       const v = { name: d.name.trim(), cat: d.cat, unit: d.unit.trim(), place: d.place.trim(), memo: d.memo.trim() || null, ...Object.fromEntries(['x', 'y', 'px', 'py'].map(k => [k, own[k] == null ? null : own[k]])) };
       if (!v.name || !v.unit || !v.place) throw say('이름·단위·보관 위치를 적어 주세요.');
+      const g = gateAs(s, v.place); if (g) Object.assign(v, { place: g.name }, coords(s, g.name));
       if (id) await DB.update(at(id, { ...v, at: DB.now(), byName: me.name }));
       else await DB.update(fresh({ ...v, site: s, qty: +d.qty }));
       dlg.close(); toast('저장했습니다.');
@@ -561,7 +566,7 @@
       <label>엑셀에서 붙여 넣기<textarea id="bp" rows="2" placeholder="엑셀에서 표를 복사해 여기에 붙여 넣으면 아래 줄이 채워집니다"></textarea></label>
       <p class="hint" id="bt">열 순서: 자재 이름, 구분, 수량, 단위, 보관 위치, 메모 <button type="button" class="link" id="bx">엑셀 양식 받기</button></p>
       <div><div class="br bhead" aria-hidden="true"><span></span>${BH.map(h => html`<span>${h}</span>`)}<span></span></div><div id="brs"></div></div>
-      <datalist id="places">${[...new Set(list(items).filter(x => x.site === s).map(x => x.place))].map(p => html`<option value="${p}">`)}</datalist>
+      <datalist id="places">${placeOpts(s)}</datalist>
       <button type="button" class="btn" id="bmore">5줄 추가</button>
       <p class="hint">보관 위치를 비우면 바로 윗줄과 같은 위치로 등록합니다. 빈 줄은 저장하지 않습니다.</p>
       <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main">등록</button></div></form>`);
@@ -696,8 +701,13 @@
   }
   /* ----- 게이트: 현장 관리자가 자기 현장 것을 등록. 대시보드와 자재 위치도에 현장 색으로 나옴 ----- */
   const gateList = k => list(gates[k]).map(g => ({ ...g, site: k })).sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }));
+  /* 보관 위치 이름이 그 현장 게이트 이름과 같으면 게이트에 있는 자재. 핀은 게이트 자리를 따라감 */
+  const nz = s => String(s || '').replace(/\s/g, ''), gateAs = (k, place) => gateList(k).find(g => nz(g.name) === nz(place));
+  const atGate = (k, name) => list(items).filter(i => i.site === k && nz(i.place) === nz(name)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  const locOf = i => { const g = gateAs(i.site, i.place); return g ? { ...i, x: g.x, y: g.y, px: g.px, py: g.py } : i; };
+  const placeOpts = s => [...new Set([...gateList(s).map(g => g.name), ...list(items).filter(x => x.site === s).map(x => x.place)])].map(p => html`<option value="${p}">`);
   const gatesOn = (ks, ph) => ks.flatMap(gateList).flatMap(g => { const c = pos(ph, g, g.site); return c && off(g.site) === !!(off(g.site) && ph) ? [{ ...g, x: c[0], y: c[1] }] : []; });
-  const gateSave = (k, id, g) => DB.update({ [`gates/${k}/${id}`]: { name: g.name, use: g.use || null, x: g.x ?? null, y: g.y ?? null, px: g.px ?? null, py: g.py ?? null, at: DB.now(), byName: me.name } });
+  const gateSave = (k, id, g, more) => DB.update({ ...more, [`gates/${k}/${id}`]: { name: g.name, use: g.use || null, x: g.x ?? null, y: g.y ?? null, px: g.px ?? null, py: g.py ?? null, at: DB.now(), byName: me.name } });
   const gateTip = (c, k) => c.x == null && !off(k) ? ' ‘전체’와 대시보드에도 나오게 하려면 ‘전체 지도와 맞추기’를 하거나 ‘항공 위치도’에서도 자리를 지정해 주세요.' : '';
   function gateForm(k, id, c) {
     const g = id && (gates[k] || {})[id], names = gateList(k).filter(x => x.id !== id).map(x => x.name); let n = 1; while (names.includes(n + '번 게이트')) n++;
@@ -706,23 +716,28 @@
       <label>용도 <small>(선택)</small><input name="use" maxlength="30" value="${g && g.use}" placeholder="예: 덤프 진출, 보행자 출입"></label>
       <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main">저장</button></div></form>`);
     onSubmit($('#f'), async d => {
-      need(); const name = d.name.trim(); if (!name) throw say('게이트 이름을 적어 주세요.'); if (names.includes(name)) throw say('같은 이름의 게이트가 이미 있습니다.');
-      const v = { ...g, ...c, name, use: d.use.trim() }; await gateSave(k, id || DB.key(), v);
+      need(); const name = d.name.trim(); if (!name) throw say('게이트 이름을 적어 주세요.'); if (names.some(x => nz(x) === nz(name))) throw say('같은 이름의 게이트가 이미 있습니다.');
+      const v = { ...g, ...c, name, use: d.use.trim() }, mv = g && g.name !== name ? atGate(k, g.name) : [];   // 이름을 바꾸면 그곳 자재의 보관 위치도 같이
+      await gateSave(k, id || DB.key(), v, Object.assign({}, ...mv.map(i => at(i.id, { place: name }))));
       gateAt = null; dlg.close(); tab === 'dash' ? mapEdit(k) : viewMap(); toast(`‘${name}’ 저장했습니다.${gateTip(v, k)}`);
     });
   }
   function gateCard(k, id) {
-    const g = (gates[k] || {})[id]; if (!g) return; const own = canPhoto(k);
+    const g = (gates[k] || {})[id]; if (!g) return; const own = canPhoto(k), a = atGate(k, g.name);
     openDlg(html`<div class="how"><h2>${g.name}</h2><p>${chip(k)}</p>${g.use && html`<p>용도: ${g.use}</p>`}<p class="hint">${when(g.at)} ${g.byName} 등록</p>
-      ${own && html`<button type="button" class="btn" id="gMove">위치 옮기기</button><button type="button" class="btn" id="gEdit">이름·용도 수정</button><button type="button" class="btn" id="gDel">삭제</button>`}<button type="button" class="btn" data-close>닫기</button></div>`);
+      <h3>여기 있는 자재 ${a.length > 0 && html`<small>${a.length}종</small>`}</h3>${a.length ? html`<ul class="items slim" id="gItems">${a.map(row)}</ul>` : html`<p class="hint">아직 등록된 자재가 없습니다.</p>`}
+      ${canEdit({ site: k }) && html`<button type="button" class="btn main" id="gItem">이 게이트에 자재 등록</button>`}${own && html`<button type="button" class="btn" id="gMove">위치 옮기기</button><button type="button" class="btn" id="gEdit">이름·용도 수정</button><button type="button" class="btn" id="gDel">삭제</button>`}<button type="button" class="btn" data-close>닫기</button></div>`);
+    if ($('#gItems')) $('#gItems').onclick = e => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](b.dataset.id, b); };
+    if ($('#gItem')) $('#gItem').onclick = () => gateItem(k, id);
     if (!own) return;
     $('#gMove').onclick = () => { if (tab === 'dash') return mapEdit(k, id); dlg.close(); if (off(k) && !photos[k]) return toast('현장 전경사진이 있어야 자리를 지정할 수 있습니다.', true); gateAt = { site: k, id }; placing = false; F.map = k; viewMap(); scrollTo(0, 0); };
     $('#gEdit').onclick = () => gateForm(k, id);
     $('#gDel').onclick = () => {
-      openDlg(html`<form id="f"><h2>게이트 삭제</h2><p>${chip(k)} <b>${g.name}</b></p><p>위치도와 대시보드에서 없어지며 되돌릴 수 없습니다.</p><p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>취소</button><button type="submit" class="btn main">삭제</button></div></form>`);
-      onSubmit($('#f'), async () => { need(); await DB.update({ [`gates/${k}/${id}`]: null }); dlg.close(); toast('게이트를 삭제했습니다.'); });
+      openDlg(html`<form id="f"><h2>게이트 삭제</h2><p>${chip(k)} <b>${g.name}</b></p><p>위치도와 대시보드에서 없어지며 되돌릴 수 없습니다.</p>${a.length > 0 && html`<p>이곳에 등록한 자재 ${a.length}종은 지워지지 않고 같은 자리에 남습니다.</p>`}<p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>취소</button><button type="submit" class="btn main">삭제</button></div></form>`);
+      onSubmit($('#f'), async () => { need(); await DB.update(Object.assign({ [`gates/${k}/${id}`]: null }, ...atGate(k, g.name).map(i => at(i.id, coords(k, g.name))))); dlg.close(); toast('게이트를 삭제했습니다.'); });
     };
   }
+  const gateItem = (k, id) => { const g = gates[k][id]; spotForm({ site: k, place: g.name, a: atGate(k, g.name), gate: id }); };
   async function pickGate(c) {
     const { site: k, id } = gateAt; return id ? moveGate(k, id, c) : gateForm(k, null, c);
   }
@@ -734,7 +749,7 @@
   function viewMap() {
     const k = F.map, pk = k === 'all' ? mySite() : k, ph = nowPhoto(), none = off(k) && !ph; if (k !== 'all') photoOf(k); if (gateAt && gateAt.site !== k) gateAt = null;
     put($('#main'), html`<div class="mhead"><h2>자재 위치도</h2>${!hq() && html`<button class="btn main" data-act="place">${placing ? '취소' : '위치도에 자재 등록'}</button>`}</div>
-      ${placing && html`<p class="note" role="status">${placing === true ? `${site(spotSite()).name} 자재가 있는 자리를 누르세요. ${admin ? '이미 있는' : '우리 현장'} 핀을 누르면 그 위치에 물품을 더합니다.` : `‘${placing.split('|')[1]}’의 새 자리를 누르세요.`}</p>`}
+      ${placing && html`<p class="note" role="status">${placing === true ? `${site(spotSite()).name} 자재가 있는 자리를 누르세요. ${admin ? '이미 있는' : '우리 현장'} 핀이나 게이트를 누르면 그 위치에 물품을 더합니다.` : `‘${placing.split('|')[1]}’의 새 자리를 누르세요.`}</p>`}
       ${gateAt && html`<p class="note" role="status">${site(gateAt.site).name} ${gateAt.id ? `${gates[gateAt.site][gateAt.id].name}의 새` : '게이트가 있는'} 자리를 누르세요. +를 눌러 확대하면 정확합니다.</p>`}
       <div class="seg" role="group" aria-label="볼 현장">${['all', ...CFG.order].map(x => html`<button data-focus="${x}" aria-pressed="${k === x}">${x === 'all' ? '전체' : nameW(x)}</button>`)}</div>
       ${(k !== 'all' && photos[k] || canPhoto(pk)) && html`<div class="mbar">${k !== 'all' && photos[k] && !off(k) && html`<div class="seg" role="group" aria-label="배경">${[['photo', '전경사진'], ['air', '항공 위치도']].map(([x, n]) => html`<button data-act="layer" data-id="${x}" aria-pressed="${layer === x}">${n}</button>`)}</div>`}
@@ -742,7 +757,7 @@
       ${admin && noPhoto && html`<div class="note"><b>항공 위치도 사진이 아직 없습니다</b><p>‘관리자용’ 폴더의 위치도_사진.jpg를 올리면 승인된 이용자에게만 보입니다.</p><label class="btn main sm up">사진 올리기<input type="file" id="mapf" accept="image/jpeg"></label></div>`}
       <div class="mapwrap"><div><div id="mapbox"></div>${ph && html`<p class="hint">${site(k).name} 전경사진 · ${when(ph.at)} ${ph.byName} 등록</p>`}</div><section id="spot" aria-live="polite"></section></div>`);
     if (none) put($('#mapbox'), noMap(k));
-    map = none ? { setPins() {} } : MapView($('#mapbox'), { focus: k, photo: ph, onGate: i => gateAt || placing ? toast('게이트가 없는 빈 자리를 눌러 주세요.', true) : gateCard(gateOn[i].site, gateOn[i].id), onPick: (x, y) => gateAt ? pickGate(unpos(ph, x, y, k)) : placing && pickSpot(unpos(ph, x, y, placing === true ? spotSite() : placing.split('|')[0])),
+    map = none ? { setPins() {} } : MapView($('#mapbox'), { focus: k, photo: ph, onGate: i => placing === true && canEdit(gateOn[i]) ? gateItem(gateOn[i].site, gateOn[i].id) : gateAt || placing ? toast('게이트가 없는 빈 자리를 눌러 주세요.', true) : gateCard(gateOn[i].site, gateOn[i].id), onPick: (x, y) => gateAt ? pickGate(unpos(ph, x, y, k)) : placing && pickSpot(unpos(ph, x, y, placing === true ? spotSite() : placing.split('|')[0])),
       onPin: n => gateAt ? toast('핀이 없는 빈 자리를 눌러 주세요.', true) : !placing ? showSpot(n) : placing !== true ? toast('핀이 없는 빈 자리를 눌러 주세요.', true) : canEdit(spots[n]) ? spotForm(spots[n]) : showSpot(n) });
     if ($('#mapf')) $('#mapf').onchange = e => {
       const r = new FileReader(), f = e.target.files[0]; if (!f) return;
@@ -786,7 +801,7 @@
       return ok ? { ...r, px: Math.round(q[0]), py: Math.round(q[1]) } : r.x != null || !q ? { ...r, px: r.x != null ? null : 500, py: r.x != null ? null : 500 } : { ...r, px: lim(q[0], 0, 1000), py: lim(q[1], 0, 1000) };
     };
     const H = p.h / p.w * 1000, xy = (x, y) => { const q = t.to(x, y * old.w / old.h) || [500, 500]; return [lim(q[0], 1, 1000), lim(q[1] * p.h / p.w, 1, Math.round(H))]; };
-    const its = list(items).filter(i => i.site === k && (i.px != null || i.x != null)).map(i => ({ id: i.id, place: i.place, ...one(i) })), gs = gateList(k).map(g => ({ ...g, ...one(g) }));
+    const its = list(items).filter(i => i.site === k).map(locOf).filter(i => i.px != null || i.x != null).map(i => ({ id: i.id, place: i.place, ...one(i) })), gs = gateList(k).map(g => ({ ...g, ...one(g) }));
     const hs = hz.map(h => { const [x, y] = xy(h.x, h.y); return { id: h.id, x, y, zone: !h.zone || h.zone === 'all' ? h.zone || null : h.zone.split(';').map(s => { const n = s.split(',').map(Number), o = []; for (let i = 0; i + 1 < n.length; i += 2) o.push(...xy(n[i], n[i + 1])); return o.join(','); }).join(';') }; });
     return { its, gs, hs, out, fit: newFit(k, t) };
   }
@@ -829,7 +844,7 @@
   }
   async function pickSpot(c) {
     if (placing === true) return spotForm(c);
-    const m = {}, key = placing; list(items).filter(i => i.site + '|' + i.place === key).forEach(i => Object.assign(m, at(i.id, c)));
+    const m = {}, key = placing; list(items).filter(i => i.site === key.split('|')[0] && nz(i.place) === nz(key.split('|')[1])).forEach(i => Object.assign(m, at(i.id, c)));
     try { need(); await DB.update(m); placing = false; spotKey = key; viewMap(); toast('위치를 옮겼습니다.'); } catch (x) { toast(x.say || why(x), true); }
   }
   let spots = [], spotKey = null, lost = [], gateOn = [];
@@ -837,8 +852,8 @@
     const g = {}, no = {};
     for (const i of list(items)) {
       if (v !== 'all' && i.site !== v) continue;
-      const key = i.site + '|' + i.place, c = pos(ph, i), o = c ? g : no;
-      (o[key] = o[key] || { key, site: i.site, x: c && c[0], y: c && c[1], place: i.place, a: [] }).a.push(i);
+      const gt = gateAs(i.site, i.place), place = gt ? gt.name : i.place, key = i.site + '|' + place, c = gt && pos(ph, gt) || pos(ph, i), o = c ? g : no;
+      (o[key] = o[key] || { key, site: i.site, x: c && c[0], y: c && c[1], place, gate: gt && pos(ph, gt) && gt.id, a: [] }).a.push(i);
     }
     const a_ = Object.values(g), gone = Object.values(no).filter(s => !g[s.key]);
     /* 항공 위치도에 자리가 없는 자재도 빠지지 않게 현장마다 핀 하나로 묶음(위치도 '전체'와 대시보드) */
@@ -871,8 +886,8 @@
     const old = !!sp.place, st = sp.site || spotSite();
     const line = () => html`<fieldset class="mat"><div class="three"><label>물품<input data-k="name" maxlength="60" required placeholder="예: 들것"></label><label>수량<input data-k="qty" type="number" inputmode="numeric" min="1" max="99999" step="1" required></label>${unitField(UNITS[0], 'data-k="unit" required')}</div>
       <div class="two"><label>구분<select data-k="cat">${CFG.cats.map(c => html`<option>${c}</option>`)}</select></label><button type="button" class="btn sm rm">이 물품 빼기</button></div></fieldset>`;
-    openDlg(html`<form id="f"><h2>위치도에 자재 등록</h2><p>${chip(st)}</p>
-      ${old ? html`<p><b>${sp.place}</b><br><span class="hint">지금 있는 물품: ${sp.a.map(i => `${i.name} ${free(i)}${i.unit}`).join(', ')}</span></p>` : html`<label>위치 이름<input name="place" maxlength="80" required placeholder="예: 안전교육장 옆 비상물품함"></label>`}
+    openDlg(html`<form id="f"><h2>${sp.gate ? '게이트에 자재 등록' : '위치도에 자재 등록'}</h2><p>${chip(st)}</p>
+      ${old ? html`<p><b>${sp.place}</b><br><span class="hint">지금 있는 물품: ${sp.a.map(i => `${i.name} ${free(i)}${i.unit}`).join(', ') || '없음'}</span></p>` : html`<label>위치 이름<input name="place" maxlength="80" required placeholder="예: 안전교육장 옆 비상물품함"></label>`}
       <div id="mats"></div><button type="button" class="btn" id="more">물품 추가</button>
       <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main">저장</button></div></form>`);
     const f = $('#f'), box = $('#mats'), n = () => box.children.length;
@@ -884,6 +899,7 @@
       need();
       const place = old ? sp.place : d.place.trim(), seen = new Set(); let m = {};
       if (!place) throw say('위치 이름을 적어 주세요.');
+      if (!old && gateAs(st, place)) throw say('게이트 이름과 같습니다. 게이트 표지를 누르고 ‘이 게이트에 자재 등록’을 이용해 주세요.');
       if (!old && list(items).some(x => x.site === st && x.place === place)) throw say('같은 이름의 위치가 이미 있습니다. 지도에서 그 핀을 눌러 더하거나, 다른 이름을 쓰세요.');
       for (const r of box.children) {
         const v = k => r.querySelector(`[data-k=${k}]`).value.trim(), name = v('name');
@@ -893,12 +909,13 @@
       }
       await DB.update(m);
       placing = false; spotKey = st + '|' + place;
+      if (sp.gate) { if (tab === 'map') viewMap(); gateCard(st, sp.gate); return toast(`${place}에 등록했습니다.`); }
       dlg.close(); viewMap(); toast('위치도에 등록했습니다.');
     });
   }
   function showSpot(n) {
     const s = spots[n]; if (!s) return; spotKey = s.key;
-    put($('#spot'), html`<h3>${chip(s.site)} ${s.place}</h3>${s.auto && html`<p class="hint">${s.a.some(i => i.px != null) ? '전경사진을 전체 지도와 아직 맞추지 않아 핀을 현장 가운데에 모았습니다.' : '항공 위치도에 자리를 표시하지 않은 자재입니다. 핀은 현장 가운데에 있습니다.'}</p>`}<ul class="items slim">${s.a.map(row)}</ul><div class="ac left"><button class="btn" data-act="spots">위치 목록으로</button>${s.auto ? html`<button class="btn" data-focus="${s.site}">${site(s.site).name} 위치도 보기</button>` : canEdit(s) && html`<button class="btn" data-act="spotMove" data-id="${s.key}">위치 옮기기</button>`}</div>`);
+    put($('#spot'), html`<h3>${chip(s.site)} ${s.place}</h3>${s.auto && html`<p class="hint">${s.a.some(i => i.px != null) ? '전경사진을 전체 지도와 아직 맞추지 않아 핀을 현장 가운데에 모았습니다.' : '항공 위치도에 자리를 표시하지 않은 자재입니다. 핀은 현장 가운데에 있습니다.'}</p>`}<ul class="items slim">${s.a.map(row)}</ul><div class="ac left"><button class="btn" data-act="spots">위치 목록으로</button>${s.auto ? html`<button class="btn" data-focus="${s.site}">${site(s.site).name} 위치도 보기</button>` : s.gate ? html`<button class="btn" data-act="gateSee" data-id="${s.site}|${s.gate}">게이트 보기</button>` : canEdit(s) && html`<button class="btn" data-act="spotMove" data-id="${s.key}">위치 옮기기</button>`}</div>`);
   }
 
   /* ===== 대여 ===== */
@@ -1846,7 +1863,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 40;   // sw.js 의 CACHE 번호와 같게
+  const VER = 41;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = hq() ? [
@@ -1911,7 +1928,7 @@
     fit: id => fitForm(id), spotMove: id => { gateAt = null; placing = id; F.map = id.split('|')[0]; viewMap(); scrollTo(0, 0); }, layer: id => { layer = id; placing = false; viewMap(); },
     mgrOn: async id => { await DB.update({ [`managers/${users[id].site}/${id}`]: true }); DB.ping('mgr', id).catch(() => {}); toast(`${users[id].name} 님에게 ${site(users[id].site).name} 관리자 권한을 부여했습니다.`); },
     mgrOff: async id => { await DB.update({ [`managers/${users[id].site}/${id}`]: null }); toast('관리자 권한을 해제했습니다.'); }, csv, print: () => window.print(), borrow, borrowNew: () => borrow(), sosNew, sosHelp, sosEnd: id => sosEnd(id, 'end'), sosCancel: id => sosEnd(id, 'cancel'), lend, give, deny: id => deny(id), done,
-    where: id => { spotKey = items[id].site + '|' + items[id].place; F.map = items[id].site; layer = items[id].px != null ? 'photo' : 'air'; goTab('map'); },
+    where: id => { const i = locOf({ ...items[id] }), g = gateAs(i.site, i.place); if (dlg.open) dlg.close(); spotKey = i.site + '|' + (g ? g.name : i.place); F.map = i.site; layer = i.px != null ? 'photo' : 'air'; goTab('map'); },
     ret: async id => { await setLoan(id, { status: 'ret', retAt: DB.now(), retName: me.name, retTitle: me.title || null }); toast('반납 처리했습니다. 대여 현장이 회수를 확인하면 완료됩니다.'); },
     cancel: async id => { await setLoan(id, { status: 'cancel' }); toast('요청을 취소했습니다.'); },
     userEdit: userForm,
