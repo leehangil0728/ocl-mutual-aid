@@ -91,7 +91,6 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; } legend { font-weigh
 .mv-pin[role=button] { cursor: pointer; }
 .mv-zoom { position: absolute; right: 8px; top: 8px; display: grid; gap: 8px; }
 .mv-zoom button { width: 44px; height: 44px; border: 1px solid #8a8c90; border-radius: 6px; background: #fff; font-size: 24px; line-height: 1; }
-.mapwrap { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
 
 dialog { width: min(560px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); padding: 0; border: 0; border-radius: 10px; color: inherit; overflow: auto; }
 dialog::backdrop { background: rgb(15 24 32 / .55); }
@@ -175,7 +174,6 @@ dialog:has(.bulk) { width: min(1080px, calc(100vw - 16px)); }
   .loans { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
   .users li { grid-template-columns: 1fr 1.3fr auto; align-items: center; }
 }
-@media (min-width: 1024px) { .mapwrap { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); } }
 /* ===== 버전 20: CI에 맞춘 디자인 + 대시보드·스케줄·고위험 ===== */
 body { background: #fff; }
 textarea { width: 100%; margin-top: 4px; padding: 10px 12px; font: inherit; font-weight: 400; font-size: 16px; color: inherit; border: 1px solid #8a8c90; border-radius: 4px; background: #fff; resize: vertical; }
@@ -310,10 +308,15 @@ dialog:has(.mapbig) { width: min(1080px, calc(100vw - 16px)); } .mapbig .map svg
 @media (min-width: 1000px) {
   .mapg { --mh: clamp(620px, calc(100dvh - 190px), 1040px); } .mp .map { height: 100%; } .mp .map svg, .mapg.all .map svg, .mapg:not(.all) .map svg { height: 100%; position: absolute; inset: 0; } .mapg:not(.all) .mp { height: var(--mh); }
   .mapg.all { height: var(--mh); grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); } .mapg.all .mp { grid-column: span 2; } .mapg.all .mp:nth-child(n+4) { grid-column: span 3; } .nomap { height: 100%; }
-  #dMaps .mv-zoom { right: 6px; top: 6px; gap: 4px; } #dMaps .mv-zoom button { width: 32px; height: 32px; font-size: 18px; }
+  :is(#dMaps, #mapbox.all) .mv-zoom { right: 6px; top: 6px; gap: 4px; } :is(#dMaps, #mapbox.all) .mv-zoom button { width: 32px; height: 32px; font-size: 18px; }
 }
-.fars { display: grid; gap: 16px; } @media (min-width: 1024px) { .mapwrap:has(.fars) { grid-template-rows: auto 1fr; } .mapwrap:has(.fars) > :first-child { grid-row: 1 / span 2; } .mapwrap:has(.fars) > :not(:first-child) { grid-column: 2; } }
-.far .bh { margin-bottom: 8px; } .far h3 { margin: 0; line-height: 1.35; word-break: keep-all; } .far .btn { flex: none; }
+/* 자재 위치도: 지도 아래 현장별 카드 */
+#spot { display: grid; gap: 12px; } #spot > h3 { margin: 8px 0 0; } #mapbox figcaption small { margin: 0; }
+.sites { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; }
+.sc { background: #fff; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; } .sc header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; padding: 12px 16px; background: var(--bg); border-bottom: 1px solid var(--line); } .sc header b { line-height: 1.35; word-break: keep-all; } .sc header small { color: var(--sub); font-size: 14px; } .sc > .hint { margin: 0; padding: 16px; }
+.sc ul { margin: 0; padding: 0; list-style: none; } .sc li + li { border-top: 1px solid var(--line); } .sc button[data-spot] { width: 100%; padding: 12px 16px; border: 0; background: none; text-align: left; } .sc button[data-spot]:hover { background: var(--bg); } .sc button.on { background: #fff6d6; box-shadow: none; } .sc :focus-visible { outline-offset: -3px; }
+.sc dl { margin: 4px 0 0; } .sc dl div { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; font-size: 15px; } .sc dt { color: var(--sub); min-width: 0; overflow-wrap: anywhere; } .sc dd { margin: 0; flex: none; font-weight: 700; }
+.nopos { display: inline-block; margin-left: 4px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; font-style: normal; font-size: 13px; font-weight: 600; color: var(--sub); } .sc ul.gl { padding: 12px 16px; } .sc .gl li + li { border-top: 0; }
 /* 게이트 표지 */
 .mv-gate[role=button] { cursor: pointer; } .mv-gate:focus-visible { outline: 3px solid #212121; outline-offset: 2px; }
 .gk { display: inline-block; min-width: 28px; padding: 1px 6px; font-style: normal; font-size: 13px; font-weight: 700; line-height: 1.5; text-align: center; color: #fff; background: var(--ink, #212121); }
