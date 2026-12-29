@@ -637,42 +637,49 @@
         for (let r = 0; r < 8; r++) if (r !== c) { const k = M[r][c] / M[c][c]; for (let j = c; j < 9; j++) M[r][j] -= k * M[c][j]; }
       }
       const h = M.map((r, i) => r[8] / r[i]);
-      return (x, y) => { const w = h[6] * x + h[7] * y + 1; return w > 1e-6 ? [Math.round((h[0] * x + h[1] * y + h[2]) / w), Math.round((h[3] * x + h[4] * y + h[5]) / w)] : null; };
+      return (x, y) => { const w = h[6] * x + h[7] * y + 1; return w > 1e-6 ? [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w] : null; };
     };
     const nm = (p, s, d) => p.map(([x, y]) => [(x - d[0]) / s, (y - d[1]) / s]), o = B[0], f1 = solve(nm(A, 1000, A[0]), nm(B, 1, o)), f2 = solve(nm(B, 1000, o), nm(A, 1, A[0]));
     if (!f1 || !f2) return null;
     const mv = (g, d, e) => (x, y) => { const r = g((x - d[0]) / 1000, (y - d[1]) / 1000); return r && [r[0] + e[0], r[1] + e[1]]; };
-    return { to: mv(f1, A[0], o), back: mv(f2, o, A[0]) };
+    const to = mv(f1, A[0], o), back = mv(f2, o, A[0]), rd = g => (x, y) => { const r = g(x, y); return r && r.map(Math.round); };
+    return { to: rd(to), back: rd(back), raw: { to, back } };
   }
-  /* 전경사진과 전체 지도에서 같은 곳을 번갈아 네 번씩 누름 */
-  function fitForm(k) {
-    const p = photos[k]; if (!p) return; const a = []; let t = null;
-    openDlg(html`<form id="f"><h2>전경사진을 전체 지도와 맞추기</h2><p>${chip(k)}</p>
+  /* 두 그림에서 같은 곳을 번갈아 네 번씩 누름. o: 제목, 안내, 그림 두 개(m), 누른 자리를 저장 단위로 바꾸기(to)와 되돌리기(from) */
+  function fourPairs(k, o) {
+    const a = []; let t = null;
+    openDlg(html`<form id="f"><h2>${o.title}</h2><p>${chip(k)}</p>
       <p class="hint">현장 모서리나 도로 모퉁이처럼 두 사진에서 똑같이 보이는 곳 네 군데를 고르세요. 서로 멀리 떨어질수록 정확합니다.</p>
       <p class="note" id="fq" role="status"></p><div id="fp"></div><div id="fa" hidden></div>
       <button type="button" class="btn" id="fu">마지막 지우기</button>
-      <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main">저장</button></div></form>`);
-    const f = $('#f'), add = v => { if (a.length < 8) { a.push(v); show(); } };
-    const mp = MapView($('#fp'), { photo: p, onPick: (x, y) => a.length % 2 || add([Math.min(1000, Math.max(0, x)), Math.min(1000, Math.max(0, Math.round(y * p.w / p.h)))]) });
-    const ma = MapView($('#fa'), { focus: k, hide: k, onPick: (x, y) => a.length % 2 && add([Math.min(2050, Math.max(430, x)), Math.min(1498, Math.max(40, y))]) });
+      <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main">${o.ok}</button></div></form>`);
+    const f = $('#f'), m = ['#fp', '#fa'].map((s, r) => MapView($(s), { ...o.m[r], onPick: (x, y) => { if (a.length < 8 && a.length % 2 === r) { a.push(o.to[r](x, y)); show(); } } }));
     const code = () => [0, 1, 2, 3].map(i => [...a[i * 2], ...a[i * 2 + 1]].join(',')).join(';');
     const show = () => {
       const n = a.length, end = n === 8, side = end || n % 2, no = Math.floor(n / 2) + 1; t = end ? fitOf(code()) : null;
       $('#fp').hidden = !!side; $('#fa').hidden = !side; $('#fu').disabled = !n; f.querySelector('[type=submit]').disabled = !t; f.querySelector('.err').textContent = '';
-      $('#fq').textContent = !end ? `${no}/4 · ${side ? `방금 누른 ${no}번과 같은 곳을 전체 지도에서 누르세요.` : `전경사진에서 ${no}번 자리를 누르세요.`}` : t ? '노란 구간이 전경사진에 찍힌 범위입니다. 지도와 맞으면 저장하세요. 어긋나면 ‘마지막 지우기’로 다시 찍으세요.' : '네 곳이 한 줄로 모였거나 짝이 어긋났습니다. ‘마지막 지우기’로 다시 찍어 주세요.';
-      const pin = (e, r) => a.filter((_, i) => i % 2 === r).map(([x, y], i) => ({ x, y: r ? y : y * p.h / p.w, n: i + 1, site: k }));
-      const c = t && [[0, 0], [1000, 0], [1000, 1000], [0, 1000]].map(q => t.to(...q));
-      mp.setPins(pin(mp, 0)); ma.setPins(pin(ma, 1), c && c.every(Boolean) ? [{ a: c.flat(), site: k }] : []);
+      $('#fq').textContent = !end ? `${no}/4 · ${side ? `방금 누른 ${no}번과 같은 곳을 ${o.name[1]}에서 누르세요.` : `${o.name[0]}에서 ${no}번 자리를 누르세요.`}` : t ? o.done : '네 곳이 한 줄로 모였거나 짝이 어긋났습니다. ‘마지막 지우기’로 다시 찍어 주세요.';
+      const pin = r => a.filter((_, i) => i % 2 === r).map(([x, y], i) => ({ x, y: o.from[r](y), n: i + 1, site: k }));
+      m[0].setPins(pin(0)); m[1].setPins(pin(1), t && o.area ? o.area(t) : []);
     };
     $('#fu').onclick = () => { a.pop(); show(); }; show();
-    onSubmit(f, async () => { need(); if (!t) throw say('네 곳을 모두 짝지어 주세요.'); await DB.update({ ['siteFit/' + k]: { f: code(), at: DB.now(), byName: me.name } }); dlg.close(); viewMap(); toast('맞췄습니다. 전경사진의 자재가 ‘전체’에서도 제자리에 나옵니다.'); });
+    onSubmit(f, async () => { if (!t) throw say('네 곳을 모두 짝지어 주세요.'); await o.save(t, code()); });
+  }
+  const lim = (v, a, b) => Math.min(b, Math.max(a, Math.round(v))), inPh = p => (x, y) => [lim(x, 0, 1000), lim(y * p.w / p.h, 0, 1000)], upPh = p => y => y * p.h / p.w;
+  function fitForm(k) {
+    const p = photos[k]; if (!p) return;
+    fourPairs(k, { title: '전경사진을 전체 지도와 맞추기', ok: '저장', name: ['전경사진', '전체 지도'], m: [{ photo: p }, { focus: k, hide: k }], to: [inPh(p), (x, y) => [lim(x, 430, 2050), lim(y, 40, 1498)]], from: [upPh(p), y => y],
+      done: '노란 구간이 전경사진에 찍힌 범위입니다. 지도와 맞으면 저장하세요. 어긋나면 ‘마지막 지우기’로 다시 찍으세요.',
+      area: t => { const c = [[0, 0], [1000, 0], [1000, 1000], [0, 1000]].map(q => t.to(...q)); return c.every(Boolean) ? [{ a: c.flat(), site: k }] : []; },
+      save: async (t, code) => { need(); await DB.update({ ['siteFit/' + k]: { f: code, at: DB.now(), byName: me.name } }); dlg.close(); viewMap(); toast('맞췄습니다. 전경사진의 자재가 ‘전체’에서도 제자리에 나옵니다.'); } });
   }
   const nowPhoto = () => F.map !== 'all' && (layer === 'photo' || off(F.map)) && photos[F.map] || null;
   function photoOf(k) {
-    return photoWait[k] = photoWait[k] || new Promise(res => offs.push(DB.on('siteMap/' + k, v => {
+    photoWait[k] = photoWait[k] || new Promise(res => offs.push(DB.on('siteMap/' + k, v => {
       photos[k] = v && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v.img) && v.w > 0 && v.h > 0 ? v : null;
       res(photos[k]); if (tab === 'map' && F.map === k && $('#mapbox')) viewMap(); if (tab === 'dash' && off(k) && $('#dMaps')) keep(viewDash);
     }, e => { console.error(e); photos[k] = null; res(null); })));
+    return photoWait[k].then(() => photos[k]);   // 그사이 바뀌었을 수 있어 늘 지금 사진을 줌
   }
   /* ----- 게이트: 현장 관리자가 자기 현장 것을 등록. 대시보드와 자재 위치도에 현장 색으로 나옴 ----- */
   const gateList = k => list(gates[k]).map(g => ({ ...g, site: k })).sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }));
@@ -741,16 +748,67 @@
   }
   async function photoForm(k, file) {
     let p; try { p = await shrink(file); } catch (x) { console.error(x); return toast('이 사진은 열 수 없습니다. JPG나 PNG 사진으로 올려 주세요.', true); }
-    const pins = [...list(items).filter(i => i.site === k), ...gateList(k)].some(i => i.px != null);
-    openDlg(html`<form id="f"><h2>전경사진 ${photos[k] ? '교체' : '등록'}</h2><p>${chip(k)}</p><img class="prev" src="${p.img}" alt="올릴 전경사진 미리보기">
-      <p class="hint">승인된 이용자만 볼 수 있습니다.${photos[k] && ' 지금 사진은 새 사진으로 바뀌며 되돌릴 수 없습니다.'}${pins && ' 표시한 핀은 사진의 같은 자리에 남으니, 등록 후 핀 위치를 확인해 주세요.'}</p>
-      <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>취소</button><button type="submit" class="btn main">${photos[k] ? '교체' : '등록'}</button></div></form>`);
+    const old = await photoOf(k), hz = old && off(k) ? await hazAhead(k) : [];
+    if (old && (fits[k] || hz.length || [...list(items).filter(i => i.site === k), ...gateList(k)].some(i => i.px != null))) return swapForm(k, old, p, hz);
+    openDlg(html`<form id="f"><h2>전경사진 ${old ? '교체' : '등록'}</h2><p>${chip(k)}</p><img class="prev" src="${p.img}" alt="올릴 전경사진 미리보기">
+      <p class="hint">승인된 이용자만 볼 수 있습니다.${old && ' 지금 사진은 새 사진으로 바뀌며 되돌릴 수 없습니다.'}</p>
+      <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>취소</button><button type="submit" class="btn main">${old ? '교체' : '등록'}</button></div></form>`);
     onSubmit($('#f'), async () => {
-      need(); await photoOf(k); /* 맞춤 값은 옛 사진 것이라 지움. '전체'에 나오던 자리는 그대로 남게 적어 둠 */
-      const keep = {}; if (fits[k]) list(items).filter(i => i.site === k && i.px != null).forEach(i => { const c = both(k, i); Object.assign(keep, at(i.id, { x: c.x, y: c.y })); });
-      if (fits[k]) gateList(k).filter(g => g.px != null).forEach(({ id, site: _, ...g }) => { const c = both(k, g); keep[`gates/${k}/${id}`] = { ...g, x: c.x, y: c.y, at: DB.now(), byName: me.name }; });
-      await DB.update({ ['siteMap/' + k]: { ...p, at: DB.now(), byName: me.name }, ...keep, ...(fits[k] && { ['siteFit/' + k]: null }) });
+      need(); await DB.update({ ['siteMap/' + k]: { ...p, at: DB.now(), byName: me.name } });
       F.map = k; layer = 'photo'; dlg.close(); viewMap(); toast(off(k) ? '전경사진을 등록했습니다. 이제 사진 위에 위치를 표시할 수 있습니다.' : '전경사진을 등록했습니다. ‘전체 지도와 맞추기’를 한 번 해 두면 자재가 ‘전체’에서도 제자리에 나옵니다.');
+    });
+  }
+  /* ----- 전경사진 교체: 옛 사진에 표시한 자리를 새 사진의 같은 곳으로 옮김. 자동으로 못 맞추면 네 곳을 직접 짝지음 ----- */
+  /* 사진에만 있는 현장(송도)은 고위험작업 자리도 사진 기준이라, 오늘부터 2주치를 함께 옮김 */
+  const hazAhead = async k => (await Promise.all([...Array(14).keys()].map(n => new Promise(res => { let end = null, done = false; const d = new Date(today() + 'T12:00'); d.setDate(d.getDate() + n); const fin = v => { if (done) return; done = true; res(list(v)); setTimeout(() => end && end()); }; end = DB.on('hazards', fin, e => { console.error(e); fin({}); }, { by: 'date', eq: d.toLocaleDateString('sv-SE') }); })))).flat().filter(h => h.site === k && h.x != null);
+  const mover = h => { const go = m => (x, y) => { x /= 1000; y /= 1000; const w = m[6] * x + m[7] * y + m[8]; return w * m[8] > 1e-9 ? [1000 * (m[0] * x + m[1] * y + m[2]) / w, 1000 * (m[3] * x + m[4] * y + m[5]) / w] : null; }, [a, b, c, d, e, f, g, i, j] = h; return { to: go(h), back: go([e * j - f * i, c * i - b * j, b * f - c * e, f * g - d * j, a * j - c * g, c * d - a * f, d * i - e * g, b * g - a * i, a * e - b * d]) }; };
+  /* 옮긴 뒤의 자리들. 새 사진 밖으로 나간 자리는 전체 지도 자리만 남기고, 그것도 없으면 사진 가장자리에 둠 */
+  function moved(k, old, p, t, hz) {
+    let out = 0; const one = c => {
+      const b = fits[k] ? both(k, c) : c, r = { x: b.x ?? null, y: b.y ?? null }; if (b.px == null) return { ...r, px: null, py: null };
+      const q = t.to(b.px, b.py), ok = q && q.every(v => v >= 0 && v <= 1000); if (!ok) out++;
+      return ok ? { ...r, px: Math.round(q[0]), py: Math.round(q[1]) } : r.x != null || !q ? { ...r, px: r.x != null ? null : 500, py: r.x != null ? null : 500 } : { ...r, px: lim(q[0], 0, 1000), py: lim(q[1], 0, 1000) };
+    };
+    const H = p.h / p.w * 1000, xy = (x, y) => { const q = t.to(x, y * old.w / old.h) || [500, 500]; return [lim(q[0], 1, 1000), lim(q[1] * p.h / p.w, 1, Math.round(H))]; };
+    const its = list(items).filter(i => i.site === k && (i.px != null || i.x != null)).map(i => ({ id: i.id, place: i.place, ...one(i) })), gs = gateList(k).map(g => ({ ...g, ...one(g) }));
+    const hs = hz.map(h => { const [x, y] = xy(h.x, h.y); return { id: h.id, x, y, zone: !h.zone || h.zone === 'all' ? h.zone || null : h.zone.split(';').map(s => { const n = s.split(',').map(Number), o = []; for (let i = 0; i + 1 < n.length; i += 2) o.push(...xy(n[i], n[i + 1])); return o.join(','); }).join(';') }; });
+    return { its, gs, hs, out, fit: newFit(k, t) };
+  }
+  /* 전체 지도와 맞춘 값도 새 사진 것으로 바꿈. 저장은 정수라서, 네 귀퉁이 근처에서 지도 자리가 정수에 가장 가까운 곳을 고름 */
+  function newFit(k, t) {
+    if (!fits[k]) return null; const at = (x, y) => { const q = t.back(x, y); return q && fits[k].raw.to(...q); };
+    const c = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([r, s]) => { let b = null; for (let i = 0; i <= 60; i++) for (let j = 0; j <= 60; j++) { const x = r ? 1000 - i : i, y = s ? 1000 - j : j, q = at(x, y); if (!q || q[0] < 0 || q[1] < 0) continue; const e = Math.hypot(q[0] - Math.round(q[0]), q[1] - Math.round(q[1])); if (!b || e < b.e) b = { e, f: [x, y, Math.round(q[0]), Math.round(q[1])].join(',') }; } return b; });
+    const f = c.every(Boolean) && c.map(b => b.f).join(';'), n = f && f.length <= 79 && fitOf(f);
+    return n && [[100, 100], [900, 100], [900, 900], [100, 900], [500, 500]].every(q => { const a = at(...q), b = n.raw.to(...q); return a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.5; }) ? f : null;
+  }
+  function swapForm(k, old, p, hz, t) {
+    openDlg(html`<form id="f"><h2>전경사진 교체</h2><p>${chip(k)}</p><p class="note" id="ps" role="status"></p><div id="pv"></div>
+      <p class="hint">승인된 이용자만 볼 수 있습니다. 지금 사진은 새 사진으로 바뀌며 되돌릴 수 없습니다.</p>
+      <button type="button" class="btn" id="pm">직접 맞추기</button>
+      <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>취소</button><button type="submit" class="btn main">교체</button></div></form>`);
+    const f = $('#f'), go = f.querySelector('[type=submit]'), v = MapView($('#pv'), { photo: p }), msg = s => { $('#ps', f).textContent = s; };
+    const cnt = m => [[new Set(m.its.filter(i => i.px != null).map(i => i.place)).size, '자재 위치', '곳'], [m.gs.filter(g => g.px != null).length, '게이트', '곳'], [m.hs.length, '고위험작업', '건']].filter(x => x[0]).map(([n, a, b]) => `${a} ${n}${b}`).join(', ');
+    const lay = m => { const y = c => c.py * p.h / p.w, g = {}; m.its.filter(i => i.px != null).forEach(i => { (g[i.place] = g[i.place] || { x: i.px, y: y(i), site: k, n: 0, label: i.place }).n++; }); v.setPins(Object.values(g), [], m.gs.filter(c => c.px != null).map(c => ({ ...c, x: c.px, y: y(c) }))); };
+    const ready = () => {
+      const m = moved(k, old, p, t, hz), n = cnt(m); lay(m); go.disabled = false;
+      msg(`${n ? `${n}을 새 사진의 같은 자리로 옮겼습니다. 아래에서 자리가 맞는지 보고 ‘교체’를 누르세요.` : '새 사진을 전체 지도와도 맞췄습니다. ‘교체’를 누르세요.'} 어긋나 보이면 ‘직접 맞추기’를 누르세요.${m.out ? ` 새 사진에 안 보이는 ${m.out}곳은 ${off(k) ? '사진 가장자리에 둡니다' : '전체 지도 자리를 그대로 씁니다'}.` : ''}`);
+    };
+    $('#pm').onclick = () => fourPairs(k, { title: '새 사진에 직접 맞추기', ok: '맞추기', name: ['지금 사진', '새 사진'], m: [{ photo: old }, { photo: p }], to: [inPh(old), inPh(p)], from: [upPh(old), upPh(p)], done: '네 곳을 모두 짝지었습니다. ‘맞추기’를 누르면 옮긴 자리를 미리 볼 수 있습니다.', save: async q => swapForm(k, old, p, hz, q.raw) });
+    if (t) ready(); else {
+      go.disabled = true; msg('새 사진에서 같은 자리를 찾고 있습니다. 10초쯤 걸리고, 휴대폰은 더 걸릴 수 있습니다.');
+      PhotoFit(old.img, p.img).catch(x => { console.error(x); return null; }).then(r => {
+        if (!f.isConnected) return; if (r && r.sure) { t = mover(r.h); return ready(); }
+        go.disabled = false; go.textContent = '맞추지 않고 교체'; msg('두 사진에서 같은 곳을 충분히 찾지 못했습니다. ‘직접 맞추기’를 눌러 네 곳을 짝지으면 표시한 자리가 모두 옮겨집니다. 맞추지 않고 교체하면 표시는 사진의 옛 자리에 그대로 남습니다.');
+      });
+    }
+    onSubmit(f, async () => {
+      need(); const U = { ['siteMap/' + k]: { ...p, at: DB.now(), byName: me.name } }, m = moved(k, old, p, t || { to: (x, y) => [x, y], back: (x, y) => [x, y] }, t ? hz : []), fx = !!fits[k];
+      m.its.forEach(({ id, place, x, y, px, py }) => Object.assign(U, at(id, { ...(fx && { x, y }), px, py })));
+      m.gs.forEach(({ id, site: _, ...g }) => { U[`gates/${k}/${id}`] = { ...g, at: DB.now(), byName: me.name }; });
+      m.hs.forEach(h => { U[`hazards/${h.id}/x`] = h.x; U[`hazards/${h.id}/y`] = h.y; if (h.zone) U[`hazards/${h.id}/zone`] = h.zone; });
+      if (fx) U['siteFit/' + k] = t && m.fit ? { f: m.fit, at: DB.now(), byName: me.name } : null;
+      await DB.update(U); F.map = k; layer = 'photo'; dlg.close(); viewMap();
+      toast(!t ? '전경사진을 교체했습니다. 핀 자리를 확인해 주세요.' : fx && !m.fit ? '전경사진을 교체하고 표시한 자리를 옮겼습니다. ‘전체 지도와 맞추기’는 다시 해 주세요.' : '전경사진을 교체하고 표시한 자리를 모두 옮겼습니다.');
     });
   }
   async function pickSpot(c) {
@@ -1740,7 +1798,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 38;   // sw.js 의 CACHE 번호와 같게
+  const VER = 39;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = hq() ? [
