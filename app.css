@@ -380,3 +380,6 @@ dialog:has(.mapbig) { width: min(1080px, calc(100vw - 16px)); } .mapbig .map svg
 .k6 { --k: #00697a; --kb: #ddf2f4; }
 .stp li.on { box-shadow: inset 0 -3px 0 var(--hot); } .rows small.in { display: inline; font-weight: 400; }
 .tf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); } .tf > span { flex: 1 1 160px; min-width: 0; } .tf small { display: block; overflow-wrap: anywhere; } .tf .btn { min-width: 76px; } @media (max-width: 767px) { .tf > span { flex-basis: 100%; } .tf .btn { flex: 1; } .lbar:has([data-act=teachPlan]) > .ac:last-child, [data-act=teachPlan] { width: 100%; } }
+
+/* 버전 52: 의견함 */
+.idea { padding: 10px 14px; background: var(--bg); overflow-wrap: anywhere; } .idea p { margin: 0; } .rows button b { overflow-wrap: anywhere; } #dMem .rows a { color: inherit; }

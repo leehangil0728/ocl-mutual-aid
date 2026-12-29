@@ -36,7 +36,7 @@
   let me = null, admin = false, authUser = null, signing = false;
   let items = {}, loans = null, users = {}, offs = [], reg = null, installEvt = null;
   let noPhoto = false, edits = null, logs = null, offLog = null, placing = false;   // placing: true=새 위치, '현장|위치'=그 위치 옮기기
-  let mgr = false, mgrs = {}, offUsers = null, photos = {}, photoWait = {}, fits = {}, gates = {}, gateAt = null, layer = 'photo', byItem = {}, held = {};   // held: 승인했지만 아직 건네지 않은 수량
+  let ideas = null, mgr = false, mgrs = {}, offUsers = null, photos = {}, photoWait = {}, fits = {}, gates = {}, gateAt = null, layer = 'photo', byItem = {}, held = {};   // held: 승인했지만 아직 건네지 않은 수량
   let sos = null, offSos = null;
   let tab = 'dash', connected = true, everConnected = false;
   const F = { site: 'all', cat: '', q: '', loan: 'open', map: 'all', led: '', ledM: '', ledQ: '', view: 'all', mon: '', day: '', hd: '', lk: 'S', lm: '', tq: '', dm: 'hw' };
@@ -54,8 +54,8 @@
   const todo = () => loanList().filter(l => l.from === mySite() && (l.status === 'req' || l.status === 'ok' || l.status === 'ret' || late(l)) || l.to === mySite() && l.status === 'lent' && late(l));
   const pending = () => list(users).filter(u => u.status === 'pending');
   /* 현장 관리자는 자기 현장의 안전·보건관리자만 승인. 서버 규칙도 같음 */
-  const TITLES = ['안전관리자', '보건관리자'];
-  const canOk = u => admin || (mgr && u.site === mySite() && TITLES.includes(u.title));
+  const TITLES = ['안전관리자', '보건관리자', '안전보건책임자'], OKT = TITLES.slice(0, 2);   // OKT: 현장 관리자가 승인하고 전문강사를 맡는 직책
+  const canOk = u => admin || (mgr && u.site === mySite() && OKT.includes(u.title));
   const canPhoto = k => admin || (mgr && k === mySite());
   const titleField = v => html`<label>직책<select name="title">${TITLES.map(t => html`<option ${t === v && new Raw('selected')}>${t}</option>`)}<option value="" ${v && !TITLES.includes(v) && new Raw('selected')}>기타 (직접 입력)</option></select></label>
     <label class="t2">직책 직접 입력<input name="title2" maxlength="30" value="${TITLES.includes(v) ? '' : v}" placeholder="예: 공사담당"></label>`;
@@ -211,7 +211,7 @@
   }
 
   /* 로그인 상태가 바뀔 때마다 여기서 시작 */
-  function reset() { known = false; offs.forEach(f => f()); offs = []; items = {}; loans = null; users = {}; MapView.load = null; MapView.src = ''; me = null; admin = false; edits = null; placing = false; maps = []; if (offSos) offSos(); offSos = null; sos = null; if (offLog) offLog(); offLog = null; logs = null; F.led = ''; if (offUsers) offUsers(); offUsers = null; mgr = false; mgrs = {}; photos = {}; photoWait = {}; fits = {}; gates = {}; gateAt = null; byItem = {}; held = {}; draft = null; events = null; hz = {}; council = {}; turns = null; tlogs = {}; teach = null; F.tq = ''; openHz.clear(); }
+  function reset() { ideas = null; known = false; offs.forEach(f => f()); offs = []; items = {}; loans = null; users = {}; MapView.load = null; MapView.src = ''; me = null; admin = false; edits = null; placing = false; maps = []; if (offSos) offSos(); offSos = null; sos = null; if (offLog) offLog(); offLog = null; logs = null; F.led = ''; if (offUsers) offUsers(); offUsers = null; mgr = false; mgrs = {}; photos = {}; photoWait = {}; fits = {}; gates = {}; gateAt = null; byItem = {}; held = {}; draft = null; events = null; hz = {}; council = {}; turns = null; tlogs = {}; teach = null; F.tq = ''; openHz.clear(); }
   function enter(u) {
     reset(); authUser = u;
     if (dlg.open) dlg.close();
@@ -247,6 +247,11 @@
     offs.push(DB.on('council', v => { council = v || {}; render(); }, lost));
     offs.push(DB.on('turns', v => { turns = v || {}; render(); }, e => { console.error(e); turns = {}; }, 1000));
     offs.push(DB.on('turnLog', v => { tlogs = v || {}; render(); }, lost, 1000));
+    offs.push(DB.on('ideas', v => {
+      const old = ideas; ideas = v || {};
+      if (old) list(ideas).forEach(x => { const o = old[x.id]; if (admin ? !o && x.uid !== authUser.uid : o && (o.st !== x.st || o.re !== x.re)) alertMe(admin ? '새 의견' : '의견 처리', admin ? `${site(x.site).name} ${x.name} · ${x.kind}` : ideaSt(x), 'idea-' + x.id, 'dash'); });
+      if (tab === 'dash') render();
+    }, e => { console.error(e); ideas = {}; }, admin ? null : { by: 'uid', eq: authUser.uid }));
     offs.push(DB.on('teach', v => { teach = v || {}; render(); }, e => { console.error(e); teach = {}; }));
     const watchUsers = () => {
       if (offUsers) offUsers(); offUsers = null; users = {}; if (!admin && !mgr) return;
@@ -356,7 +361,7 @@
   const pushAuto = () => { if (me && me.status === 'approved' && Notification_ok() && DB.pushReady() && !DB.pushOn()) pushGo('auto'); };
 
   /* ===== 큰 틀 ===== */
-  const TABS = () => [['dash', '대시보드'], ['sched', '달력'], ['learn', '학습·육성'], ['teach', '전문강사'], ['hw', '고위험'], ['map', '위치도'], ['items', '자재'], ['loans', '대여'], ['ledger', '대장'], ['sos', 'SOS'], ...(admin || mgr ? [['admin', '승인']] : []), ['me', '내 정보']];
+  const TABS = () => [['dash', '대시보드'], ['sched', '달력'], ['learn', '학습·육성'], ['teach', '전문강사'], ['hw', '고위험'], ['map', '위치도'], ['items', '자재'], ['loans', '대여'], ['ledger', '대장'], ['sos', 'SOS'], ...(admin || mgr ? [['admin', '가입자']] : []), ['me', '내 정보']];
   /* 큰 묶음: 이름과 안에 든 화면. 묶음을 누르면 첫 화면부터 */
   const GROUPS = [['스케줄', ['sched', 'learn', 'teach']], ['자재관리', ['map', 'items', 'loans', 'ledger']]];
   const grp = k => GROUPS.find(g => g[1].includes(k));
@@ -1264,7 +1269,7 @@
         <ul class="leg" id="dLeg" aria-label="지도 표시"></ul><p class="hint" id="dMapT"></p></section>
       <div class="now4" id="dNow" role="group" aria-label="현장별 현황"></div>
       <div class="dgrid"><div class="dcol"><section class="box" id="dTodo"></section><section class="box" id="dHaz"></section><section class="box" id="dLoan"></section></div><div class="dcol">
-        <section class="box" id="dLearn"></section><section class="box" id="dCal"></section></div></div>
+        ${mgr && !admin && html`<section class="box" id="dMem"></section>`}<section class="box" id="dLearn"></section><section class="box" id="dCal"></section><section class="box" id="dIdea"></section></div></div>
       <section class="box" id="dWx"></section>`);
     dmaps = ks.map(k => {
       const el = $('#dMap' + k), p = dPh(k), o = { k, p, no: photos[k], pins: [] };
@@ -1273,16 +1278,46 @@
     });
     drawDash();
   }
+  /* ===== 의견함: 플랫폼을 쓰면서 고칠 점. 보낸 사람과 총괄 관리자만 봄(서버 규칙도 같음) ===== */
+  const IK = ['고칠 점', '추가할 기능', '안 되는 것', '기타'], IST = { plan: '반영 예정', done: '반영 완료', hold: '보류' };
+  const ideaSt = x => IST[x.st] || (admin ? '새 의견' : '접수'), ideaList = () => list(ideas).sort((a, b) => !!a.st - !!b.st || b.at - a.at), ideaNew = () => admin ? ideaList().filter(x => !x.st).length : 0;
+  const ideaRow = x => html`<li><button type="button" data-act="ideaSee" data-id="${x.id}"><span><b>${x.text.length > 60 ? x.text.slice(0, 60) + '…' : x.text}</b><small>${x.kind} · ${admin && `${site(x.site).name} ${x.name} · `}${when(x.at)}${x.re && ' · 답변 있음'}</small></span><em class="${x.st === 'done' ? 'good' : admin && !x.st && 'bad'}">${ideaSt(x)}</em></button></li>`;
+  function drawIdea() {
+    const a = ideaList();
+    put($('#dIdea'), html`<div class="bh"><h3>플랫폼 의견함 ${a.length > 0 && html`<span class="cntp">${a.length}건</span>`}</h3><button class="btn main sm" data-act="ideaAdd">의견 보내기</button></div>
+      ${a.length > 0 && html`<ul class="rows">${a.slice(0, 5).map(ideaRow)}</ul>`}${a.length > 5 && html`<button class="goall" data-act="ideaAll">모두 보기 ${a.length}건 →</button>`}
+      <p class="hint">${admin ? '의견을 누르면 처리 상태와 답변을 적을 수 있습니다.' : '쓰면서 불편한 점이나 더 있었으면 하는 기능을 알려 주세요. 보낸 의견은 본인과 총괄 관리자만 봅니다.'}</p>`);
+  }
+  function ideaAll() {
+    openDlg(html`<div class="how"><h2>플랫폼 의견함</h2><ul class="rows">${ideaList().map(ideaRow)}</ul><button type="button" class="btn" data-close>닫기</button></div>`);
+    $('.how', dlg).onclick = e => { const b = e.target.closest('[data-act=ideaSee]'); if (b) ideaSee(b.dataset.id); };
+  }
+  function ideaAdd() {
+    openDlg(html`<form id="f"><h2>의견 보내기</h2><label>구분<select name="kind">${IK.map(k => html`<option>${k}</option>`)}</select></label><label>내용<textarea name="text" rows="6" maxlength="1000" required placeholder="예: 자재 화면에서 소화기만 따로 볼 수 있으면 좋겠습니다"></textarea></label>
+      <p class="hint">총괄 관리자에게 소속과 이름이 함께 보입니다. 사고 내용이나 다른 사람의 개인정보는 적지 마세요.</p>
+      <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main">보내기</button></div></form>`);
+    onSubmit($('#f'), async d => { need(); if (!d.text.trim()) throw say('내용을 적어 주세요.'); await DB.update({ ['ideas/' + DB.key()]: { uid: authUser.uid, name: me.name, site: me.site, kind: d.kind, text: d.text.trim(), at: DB.now() } }); dlg.close(); toast('의견을 보냈습니다. 고맙습니다.'); });
+  }
+  function ideaSee(id) {
+    const x = (ideas || {})[id]; if (!x) return; const del = admin || !x.st;
+    openDlg(html`<form id="f"><h2>${x.kind}</h2><p>${chip(x.site)} ${x.name} <span class="hint">${when(x.at)}</span></p><div class="idea">${lines(x.text).map(l => html`<p>${l}</p>`)}</div>
+      ${admin ? html`<label>처리 상태<select name="st">${Object.entries(IST).map(([k, t]) => html`<option value="${k}" ${k === x.st && new Raw('selected')}>${t}</option>`)}</select></label><label>답변 <small>(선택)</small><textarea name="re" rows="3" maxlength="500" placeholder="보낸 사람에게 보입니다">${x.re}</textarea></label>` : html`<p><b>${ideaSt(x)}</b></p>${x.re && html`<h3>답변</h3><div class="idea">${lines(x.re).map(l => html`<p>${l}</p>`)}</div>`}`}
+      ${admin ? formEnd(id) : html`<p class="err" role="alert"></p><div class="btns">${del && html`<button type="button" class="btn danger" id="del">삭제</button>`}<button type="button" class="btn" data-close>닫기</button></div>`}</form>`);
+    const f = $('#f'); if (del) bindDel(f, 'ideas/' + id);
+    onSubmit(f, async d => { if (!admin) return; need(); await DB.update({ [`ideas/${id}/st`]: d.st, [`ideas/${id}/re`]: d.re.trim() || null, [`ideas/${id}/reAt`]: DB.now() }); dlg.close(); toast('저장했습니다. 보낸 사람이 볼 수 있습니다.'); });
+  }
+
   const allBtn = (t, x) => html`<button class="goall" data-tab="${t}">${x} →</button>`;
   function drawDash() {
+    if (!!$('#dMem') !== (mgr && !admin)) return viewDash();   // 관리자 권한이 바뀌면 가입자 칸부터 다시
     if (dmaps.some(o => o.p !== dPh(o.k) || off(o.k) && o.no !== photos[o.k])) return viewDash();   // 사진이 도착했거나 바뀌면 바탕부터 다시
     const d = today(), haz = hazList(d), wait_ = hazOf(d) === null;
     WX.load(() => { if (tab === 'dash' && $('#dWx')) { drawWx(); drawHazBox(hazList(today()), hazOf(today()) === null); } });
     /* 할 일: 내가 처리해야 할 것만 */
     const lt = learnTodo(), tt = teachTodo(), t = todo(), c = f => t.filter(f).length, od = loanList().filter(l => late(l) && (l.from === mySite() || l.to === mySite())).length;
     const jobs = [[sosTodo().length, 'SOS 지원 요청 회신', 'sos', 1], [c(l => l.status === 'req'), '승인할 대여 요청', 'loans'], [c(l => l.status === 'ok'), '건넨 뒤 대여 완료 처리', 'loans'], [c(l => l.status === 'ret'), '회수 확인', 'loans'], [od, '반납 기한 경과', 'loans', 1], [lt.who, '이번 주 학습자 지정', 'learn'], [lt.log, '방문 일지 쓰기', 'learn'], [lt.ok, '방문 일지 확인', 'learn'], [tt.plan, '전문강사 일정 등록', 'teach'], [tt.file, '전문강사 강의 자료 등록', 'teach', 1],
-      ...(admin || mgr ? [[pending().filter(canOk).length, '가입 승인', 'admin'], [editList().filter(e => !e.ok).length, '정보 수정 확인', 'admin']] : [])].filter(j => j[0]);
-    put($('#dTodo'), html`<h3>할 일</h3>${jobs.length ? html`<ul class="jobs">${jobs.map(([n, x, to, hot]) => html`<li><button data-tab="${to}" class="${hot && 'hot'}">${x} <b>${n}건</b></button></li>`)}</ul>` : html`<p class="hint">지금 처리할 일이 없습니다.</p>`}`);
+      ...(admin || mgr ? [[pending().filter(canOk).length, '가입 승인', 'admin'], [editList().filter(e => !e.ok).length, '정보 수정 확인', 'admin']] : []), [ideaNew(), '새 의견 확인', 'idea']].filter(j => j[0]);
+    put($('#dTodo'), html`<h3>할 일</h3>${jobs.length ? html`<ul class="jobs">${jobs.map(([n, x, to, hot]) => html`<li><button ${new Raw(to === 'idea' ? 'data-act="ideaAll"' : `data-tab="${to}"`)} class="${hot && 'hot'}">${x} <b>${n}건</b></button></li>`)}</ul>` : html`<p class="hint">지금 처리할 일이 없습니다.</p>`}`);
     /* 이번 달 일정 */
     const next = upcoming(5), n0 = next[0], D = e => { const n = Math.round((dt(e.on) - dt(d)) / 864e5); return n ? 'D-' + n : '오늘'; };
     put($('#dCal'), html`<div class="bh"><h3>${+d.slice(5, 7)}월 공통 스케줄</h3>${allBtn('sched', '달력')}</div><div class="cal2"><div>
@@ -1293,7 +1328,8 @@
     const ls = loanList().filter(l => OPEN.includes(l.status) && (inV(l.from) || inV(l.to)));
     put($('#dLoan'), html`<div class="bh"><h3>대여·회수 <span class="cntp">${ls.length}건</span></h3>${allBtn('loans', '대여')}</div>
       ${ls.length ? html`<ul class="rows">${ls.slice(0, 6).map(l => html`<li><button data-act="toLoans">${chip(l.from)}<span><b>${l.name} ${l.okQty || l.qty}${l.unit}</b><small>${site(l.from).name} → ${site(l.to).name} · ${dayOf(l.due)}까지</small></span><em class="${late(l) && 'bad'}">${late(l) ? '기한 경과' : ST[l.status]}</em></button></li>`)}</ul>` : html`<p class="hint">진행 중인 대여가 없습니다.</p>`}`);
-    drawHazBox(haz, wait_);
+    drawHazBox(haz, wait_); drawIdea();
+    if ($('#dMem')) { const a = list(users).filter(u => u.status === 'approved').sort((x, y) => x.name.localeCompare(y.name, 'ko')); put($('#dMem'), html`<div class="bh"><h3>우리 현장 가입자 <span class="cntp">${a.length}명</span></h3>${allBtn('admin', '명단')}</div><ul class="rows">${a.slice(0, 6).map(u => html`<li><div class="evr"><span><b>${u.name}</b><small>${u.title}</small></span><em>${tel(u.phone)}</em></div></li>`)}</ul>${a.length > 6 && html`<p class="hint">외 ${a.length - 6}명</p>`}`); }
     const wk = ['S', 'M'].flatMap(turnList).filter(x => inT(x) && x.date >= d && x.date <= plus(d, 6)).sort((a, b) => a.date.localeCompare(b.date));
     put($('#dLearn'), html`<div class="bh"><h3>이번 주 학습·육성 <span class="cntp">${wk.length}건</span></h3>${allBtn('learn', '일정')}</div>
       ${wk.length ? html`<ul class="rows">${wk.slice(0, 8).map(x => html`<li><button data-act="turnSee" data-id="${x.id}">${chip(x.from)}<span><b>${whoOf(x)}</b><small>${LN[x.kind]} · ${dName(x.date)} ${x.time} · → ${site(x.to).name}</small></span><em class="${turnSt(x)[1]}">${turnSt(x)[0]}</em></button></li>`)}</ul>${wk.length > 8 && html`<p class="hint">외 ${wk.length - 8}건</p>`}` : html`<p class="hint">7일 안에 예정된 방문이 없습니다.</p>`}`);
@@ -1921,7 +1957,7 @@
     onSubmit(f, async d => { need(); if (!d.text.trim()) throw say('질문과 답을 적어 주세요.'); await DB.update({ [`teach/${id}/qa`]: { text: d.text.trim(), by: authUser.uid, byName: me.name, at: DB.now() } }); dlg.close(); toast('Q&A를 저장했습니다.'); });
   }
   const kindT = u => u.title === TK.H ? 'H' : 'A';
-  const teachers = k => list(users).filter(u => u.status === 'approved' && u.site === k && TITLES.includes(u.title)).sort((a, b) => a.title.localeCompare(b.title) || a.name.localeCompare(b.name));
+  const teachers = k => list(users).filter(u => u.status === 'approved' && u.site === k && OKT.includes(u.title)).sort((a, b) => a.title.localeCompare(b.title) || a.name.localeCompare(b.name));
   function teachSet(id) {
     const x = teachOf(id), q = id.slice(0, 6), k = id.slice(7), us = teachers(k); if (x && !us.some(u => u.id === x.uid)) us.unshift({ id: x.uid, name: x.name, title: TK[x.kind] });
     if (!us.length) return toast(`${site(k).name}에 승인된 안전·보건관리자가 없습니다.`, true);
@@ -2096,14 +2132,14 @@
     /* 이용자는 현장별로 묶음: 현장 관리자 먼저, 이용 중지·거절은 뒤로. 접어 둔 현장은 다시 그려도 접힌 채로 */
     const shutG = [...document.querySelectorAll('.site-users:not([open])')].map(e => e.dataset.k);
     const groups = [...CFG.order, HQ].map(k => ({ k, a: rest.filter(u => u.site === k).sort((a, b) => (b.status === 'approved') - (a.status === 'approved') || lead(b) - lead(a)) })).filter(g => admin || g.a.length);
-    put($('#main'), html`<div class="mhead"><h2>가입 승인</h2></div>
-      ${admin && html`<p class="hint">소속을 ‘본사 담당자’로 두면 모든 현장의 자료를 볼 수 있고, 등록과 수정은 할 수 없습니다.</p>`}${!admin && html`<p class="hint">${site(mySite()).name} 현장 관리자입니다. 우리 현장의 안전관리자와 보건관리자 가입을 승인할 수 있습니다.</p>`}
-      <section><h3>승인 대기${w.length > 0 && html` <span class="num">${w.length}</span>`}</h3>
-      ${w.length ? html`<ul class="users">${w.map(u => html`<li class="pd">${info(u)}<div class="ac">${admin && mover(u)}${canOk(u) ? html`<button class="btn main sm" data-act="ok" data-id="${u.id}">${u.site === HQ ? '본사 담당자로 승인' : '승인'}</button><button class="btn sm" data-act="reject" data-id="${u.id}">거절</button>` : html`<span class="hint">${CFG.approver} 승인 대상</span>`}</div></li>`)}</ul>` : html`<p class="empty">기다리는 신청이 없습니다.</p>`}</section>
+    put($('#main'), html`<div class="mhead"><h2>${admin ? '가입자' : `${nameW(mySite())} 가입자`}</h2></div>
+      ${admin && html`<p class="hint">소속을 ‘본사 담당자’로 두면 모든 현장의 자료를 볼 수 있고, 등록과 수정은 할 수 없습니다.</p>`}${!admin && html`<p class="hint">우리 현장에 가입한 사람이 모두 나옵니다. 안전관리자와 보건관리자의 가입은 여기에서 승인합니다.</p>`}
+      ${(admin || w.length > 0) && html`<section><h3>승인 대기${w.length > 0 && html` <span class="num">${w.length}</span>`}</h3>
+      ${w.length ? html`<ul class="users">${w.map(u => html`<li class="pd">${info(u)}<div class="ac">${admin && mover(u)}${canOk(u) ? html`<button class="btn main sm" data-act="ok" data-id="${u.id}">${u.site === HQ ? '본사 담당자로 승인' : '승인'}</button><button class="btn sm" data-act="reject" data-id="${u.id}">거절</button>` : html`<span class="hint">${CFG.approver} 승인 대상</span>`}</div></li>`)}</ul>` : html`<p class="empty">기다리는 신청이 없습니다.</p>`}</section>`}
       ${news.length > 0 && html`<section><h3>정보를 수정한 사람 <span class="num">${news.length}</span></h3><ul class="users">${news.map(editRow)}</ul></section>`}
-      <section><h3>이용자 <span class="num">${rest.filter(u => u.status === 'approved').length}</span></h3>
+      <section><h3>${admin ? '이용자' : '가입자 명단'} <span class="num">${rest.filter(u => u.status === 'approved').length}</span></h3>
       ${groups.map(({ k, a }) => { const n = a.filter(u => u.status === 'approved').length; return html`<details class="sc site-users" data-k="${k}" ${!shutG.includes(k) && new Raw('open')}><summary><b><i class="sw s${k}"></i>${k === HQ ? '본사 담당자' : nameW(k)}</b><small>이용 중 ${n}명${a.length > n && ` · 중지·거절 ${a.length - n}명`}</small></summary>
-      ${a.length ? html`<ul class="users">${a.map(u => !admin ? html`<li class="${u.status !== 'approved' && 'dim'}">${info(u)}<div class="ac"><span class="hint">${{ approved: '이용 중', blocked: '이용 중지', rejected: '거절' }[u.status]}</span></div></li>` : html`<li class="${u.status !== 'approved' && 'dim'}">${info(u)}<div class="ac">${u.id === authUser.uid && html`<b class="lead">총괄 관리자</b>`}${lead(u) && u.id !== authUser.uid && html`<b class="lead">현장 관리자</b>`}${u.site === HQ && html`<b class="lead">본사 담당자</b>`}
+      ${a.length ? html`<ul class="users">${a.map(u => !admin ? html`<li class="${u.status !== 'approved' && 'dim'}">${info(u)}<div class="ac">${lead(u) && u.status === 'approved' ? html`<b class="lead">현장 관리자</b>` : html`<span class="hint">${{ approved: '이용 중', blocked: '이용 중지', rejected: '거절' }[u.status]}</span>`}</div></li>` : html`<li class="${u.status !== 'approved' && 'dim'}">${info(u)}<div class="ac">${u.id === authUser.uid && html`<b class="lead">총괄 관리자</b>`}${lead(u) && u.id !== authUser.uid && html`<b class="lead">현장 관리자</b>`}${u.site === HQ && html`<b class="lead">본사 담당자</b>`}
         ${mover(u)}
         ${u.id === authUser.uid ? '' : u.status === 'approved' ? html`${u.site !== HQ && html`<button class="btn sm" data-act="${lead(u) ? 'mgrOff' : 'mgrOn'}" data-id="${u.id}">${lead(u) ? '관리자 권한 해제' : '관리자 권한 부여'}</button>`}<button class="btn sm" data-act="userEdit" data-id="${u.id}">정보 수정</button><button class="btn sm" data-act="block" data-id="${u.id}">이용 중지</button>` : html`<span class="hint">${u.status === 'blocked' ? '이용 중지' : '거절함'}</span><button class="btn sm" data-act="ok" data-id="${u.id}">승인</button><button class="btn danger sm" data-act="erase" data-id="${u.id}">정보 삭제</button>`}</div></li>`)}</ul>` : html`<p class="hint">이용자가 없습니다.</p>`}</details>`; })}</section>
       ${old.length > 0 && html`<details id="edOld" ${wasOpen && new Raw('open')}><summary>지난 정보 수정 내역 ${old.length}건</summary><ul class="users">${old.map(editRow)}</ul></details>`}`);
@@ -2116,7 +2152,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 51;   // sw.js 의 CACHE 번호와 같게
+  const VER = 52;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = hq() ? [
@@ -2176,7 +2212,7 @@
 
   /* ===== 누름 처리 ===== */
   const ACT = {
-    ...PLAN_ACT, ...LEARN_ACT, ...TEACH_ACT,
+    ...PLAN_ACT, ...LEARN_ACT, ...TEACH_ACT, ideaAdd, ideaSee, ideaAll,
     reload: () => location.reload(), myEdit, myPw, howInstall, howNotify: () => how('알림 켜는 방법', notifyBox()), toLoans: () => { F.loan = 'open'; goTab('loans'); }, mine: () => { F.site = hq() ? 'all' : mySite(); goTab('items'); },
     bulk: () => bulkForm(admin && F.site !== 'all' && !draft ? F.site : ''), add: () => itemForm(null, admin && F.site !== 'all' ? F.site : ''), edit: id => itemForm(id), move: moveForm, hist, gateSee: id => gateCard(...id.split('|')), gateAdd: k => { const go = !gateAt; gateAt = null; placing = false; if (go) { if (off(k) && !photos[k]) return toast('현장 전경사진을 먼저 등록해야 게이트를 표시할 수 있습니다.', true); gateAt = { site: k }; F.map = k; spotKey = null; } viewMap(); }, place: () => { gateAt = null; placing = !placing; spotKey = null; if (placing && !admin) F.map = mySite(); if (placing && off(F.map) && !photos[F.map]) { placing = false; toast('현장 전경사진을 먼저 등록해야 자리를 표시할 수 있습니다. 자재 등록은 ‘자재’에서 할 수 있습니다.', true); } viewMap(); },
     fit: id => fitForm(id), spotMove: id => { gateAt = null; placing = id; F.map = id.split('|')[0]; viewMap(); scrollTo(0, 0); }, layer: id => { layer = id; placing = false; viewMap(); },
@@ -2189,7 +2225,7 @@
     edOk: async k => { await DB.update({ [`edits/${k}/ok`]: 'ok' }); toast('확인했습니다.'); },
     edBack: async k => { const [u, i] = k.split('/'), e = edits[u][i]; await DB.update({ [`users/${u}/phone`]: e.phone0 || null, [`users/${u}/title`]: e.title0 || null, [`edits/${k}/ok`]: 'back' }); toast('바꾸기 전으로 되돌렸습니다.'); },
     ok: id => setUser(id, 'approved', '승인했습니다.'), reject: id => setUser(id, 'rejected', '거절했습니다.'), block: id => setUser(id, 'blocked', '이용을 중지했습니다.'),
-    erase: async (id, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '정말 삭제'; return; } await DB.update({ ['users/' + id]: null, ['edits/' + id]: null, [`managers/${users[id].site}/${id}`]: null }); toast('이용자 정보를 지웠습니다.'); },
+    erase: async (id, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '정말 삭제'; return; } await DB.update({ ['users/' + id]: null, ['edits/' + id]: null, [`managers/${users[id].site}/${id}`]: null, ...Object.fromEntries(list(ideas).filter(x => x.uid === id).map(x => ['ideas/' + x.id, null])) }); toast('이용자 정보를 지웠습니다.'); },
     shutOn: () => shutForm(), shutOff: async () => { need(); await DB.update({ maint: null }); toast('이용자 접근을 다시 열었습니다.'); },
     notify: () => pushGo('ask'), logout: () => { tab = 'dash'; history.replaceState(null, '', location.pathname); return DB.logout(); },
     install: async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; viewMe(); },
