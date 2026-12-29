@@ -1908,18 +1908,22 @@
   function viewAdmin() {
     const ed = editList(), news = ed.filter(e => !e.ok), old = ed.filter(e => e.ok).slice(0, 30), wasOpen = !!$('#edOld[open]');
     const all = list(users).sort((a, b) => a.site.localeCompare(b.site) || a.name.localeCompare(b.name, 'ko'));
-    const info = u => html`<div class="nm"><b>${u.name}</b><span class="sub">${chip(u.site)} ${u.title}</span></div><div class="pl">사번 ${u.sabun} ${tel(u.phone)}<small>신청 ${when(u.at)}${u.okBy && ` · ${u.status === 'rejected' ? '거절' : '승인'} ${u.okBy}`}</small></div>`, lead = u => !!(mgrs[u.site] || {})[u.id];
+    const info = (u, bare) => html`<div class="nm"><b>${u.name}</b><span class="sub">${!bare && chip(u.site)} ${u.title}</span></div><div class="pl">사번 ${u.sabun} ${tel(u.phone)}<small>신청 ${when(u.at)}${u.okBy && ` · ${u.status === 'rejected' ? '거절' : '승인'} ${u.okBy}`}</small></div>`, lead = u => !!(mgrs[u.site] || {})[u.id];
     const mover = u => html`<select data-move="${u.id}" aria-label="${u.name} 소속">${[...CFG.order, HQ].map(k => html`<option value="${k}" ${k === u.site && new Raw('selected')}>${k === HQ ? '본사 담당자 (보기 전용)' : site(k).name}</option>`)}</select>`;
     const w = pending(), rest = all.filter(u => u.status !== 'pending');
+    /* 이용자는 현장별로 묶음: 현장 관리자 먼저, 이용 중지·거절은 뒤로. 접어 둔 현장은 다시 그려도 접힌 채로 */
+    const shutG = [...document.querySelectorAll('.site-users:not([open])')].map(e => e.dataset.k);
+    const groups = [...CFG.order, HQ].map(k => ({ k, a: rest.filter(u => u.site === k).sort((a, b) => (b.status === 'approved') - (a.status === 'approved') || lead(b) - lead(a)) })).filter(g => admin || g.a.length);
     put($('#main'), html`<div class="mhead"><h2>가입 승인</h2></div>
       ${admin && html`<p class="hint">소속을 ‘본사 담당자’로 두면 모든 현장의 자료를 볼 수 있고, 등록과 수정은 할 수 없습니다.</p>`}${!admin && html`<p class="hint">${site(mySite()).name} 현장 관리자입니다. 우리 현장의 안전관리자와 보건관리자 가입을 승인할 수 있습니다.</p>`}
       <section><h3>승인 대기${w.length > 0 && html` <span class="num">${w.length}</span>`}</h3>
       ${w.length ? html`<ul class="users">${w.map(u => html`<li>${info(u)}<div class="ac">${admin && mover(u)}${canOk(u) ? html`<button class="btn main sm" data-act="ok" data-id="${u.id}">${u.site === HQ ? '본사 담당자로 승인' : '승인'}</button><button class="btn sm" data-act="reject" data-id="${u.id}">거절</button>` : html`<span class="hint">${CFG.approver} 승인 대상</span>`}</div></li>`)}</ul>` : html`<p class="empty">기다리는 신청이 없습니다.</p>`}</section>
       ${news.length > 0 && html`<section><h3>정보를 수정한 사람 <span class="num">${news.length}</span></h3><ul class="users">${news.map(editRow)}</ul></section>`}
       <section><h3>이용자 <span class="num">${rest.filter(u => u.status === 'approved').length}</span></h3>
-      <ul class="users">${rest.map(u => !admin ? html`<li class="${u.status !== 'approved' && 'dim'}">${info(u)}<div class="ac"><span class="hint">${{ approved: '이용 중', blocked: '이용 중지', rejected: '거절' }[u.status]}</span></div></li>` : html`<li class="${u.status !== 'approved' && 'dim'}">${info(u)}<div class="ac">${lead(u) && u.id !== authUser.uid && html`<b class="lead">현장 관리자</b>`}${u.site === HQ && html`<b class="lead">본사 담당자</b>`}
+      ${groups.map(({ k, a }) => { const n = a.filter(u => u.status === 'approved').length; return html`<details class="sc site-users" data-k="${k}" ${!shutG.includes(k) && new Raw('open')}><summary><b><i class="sw s${k}"></i>${k === HQ ? '본사 담당자' : nameW(k)}</b><small>이용 중 ${n}명${a.length > n && ` · 중지·거절 ${a.length - n}명`}</small></summary>
+      ${a.length ? html`<ul class="users">${a.map(u => !admin ? html`<li class="${u.status !== 'approved' && 'dim'}">${info(u, true)}<div class="ac"><span class="hint">${{ approved: '이용 중', blocked: '이용 중지', rejected: '거절' }[u.status]}</span></div></li>` : html`<li class="${u.status !== 'approved' && 'dim'}">${info(u, true)}<div class="ac">${lead(u) && u.id !== authUser.uid && html`<b class="lead">현장 관리자</b>`}${u.site === HQ && html`<b class="lead">본사 담당자</b>`}
         ${mover(u)}
-        ${u.id === authUser.uid ? html`<span class="hint">총괄 관리자</span>` : u.status === 'approved' ? html`${u.site !== HQ && html`<button class="btn sm" data-act="${lead(u) ? 'mgrOff' : 'mgrOn'}" data-id="${u.id}">${lead(u) ? '관리자 권한 해제' : '관리자 권한 부여'}</button>`}<button class="btn sm" data-act="userEdit" data-id="${u.id}">정보 수정</button><button class="btn sm" data-act="block" data-id="${u.id}">이용 중지</button>` : html`<span class="hint">${u.status === 'blocked' ? '이용 중지' : '거절함'}</span><button class="btn sm" data-act="ok" data-id="${u.id}">승인</button><button class="btn danger sm" data-act="erase" data-id="${u.id}">정보 삭제</button>`}</div></li>`)}</ul></section>
+        ${u.id === authUser.uid ? html`<span class="hint">총괄 관리자</span>` : u.status === 'approved' ? html`${u.site !== HQ && html`<button class="btn sm" data-act="${lead(u) ? 'mgrOff' : 'mgrOn'}" data-id="${u.id}">${lead(u) ? '관리자 권한 해제' : '관리자 권한 부여'}</button>`}<button class="btn sm" data-act="userEdit" data-id="${u.id}">정보 수정</button><button class="btn sm" data-act="block" data-id="${u.id}">이용 중지</button>` : html`<span class="hint">${u.status === 'blocked' ? '이용 중지' : '거절함'}</span><button class="btn sm" data-act="ok" data-id="${u.id}">승인</button><button class="btn danger sm" data-act="erase" data-id="${u.id}">정보 삭제</button>`}</div></li>`)}</ul>` : html`<p class="hint">이용자가 없습니다.</p>`}</details>`; })}</section>
       ${old.length > 0 && html`<details id="edOld" ${wasOpen && new Raw('open')}><summary>지난 정보 수정 내역 ${old.length}건</summary><ul class="users">${old.map(editRow)}</ul></details>`}`);
   }
   async function setUser(id, status, m) {
@@ -1930,7 +1934,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 47;   // sw.js 의 CACHE 번호와 같게
+  const VER = 48;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = hq() ? [
