@@ -1258,8 +1258,8 @@
     const next = upcoming(5), n0 = next[0], D = e => { const n = Math.round((dt(e.on) - dt(d)) / 864e5); return n ? 'D-' + n : '오늘'; };
     put($('#dCal'), html`<div class="bh"><h3>${+d.slice(5, 7)}월 공통 스케줄</h3>${allBtn('sched', '달력')}</div><div class="cal2"><div>
       ${n0 ? html`<button class="next k${KIND.indexOf(n0.kind)}" data-act="dayGo" data-id="${n0.on}"><small>다음 일정 <span>${n0.kind}</span></small><strong>${D(n0)}</strong><b>${n0.title}${n0.time && ` ${n0.time}`}</b><small>${dName(n0.on)} · ${siteA(n0.site)}</small></button>` : html`<p class="next none">${events === null ? '불러오는 중입니다…' : '예정된 일정이 없습니다.'}</p>`}
-      <ul class="ups">${next.slice(1).map(e => html`<li><button data-act="dayGo" data-id="${e.on}"><i class="k${KIND.indexOf(e.kind)}"></i><b>${dName(e.on)}</b><span>${e.title}</span><small>${D(e)}</small></button></li>`)}</ul></div>
-      <table class="mini"><thead><tr>${[...DOW].map(x => html`<th scope="col">${x}</th>`)}</tr></thead><tbody>${weeks(d.slice(0, 7)).map(w => html`<tr>${w.map(x => html`<td>${x && html`<button class="${x === d && 'now'} ${x < d && 'old'} ${HOL[x] && 'hol'}" title="${HOL[x]}" data-act="dayGo" data-id="${x}" aria-label="${dName(x)} ${HOL[x] || ''} 일정 ${evOn(x).length}건">${+x.slice(8)}<span>${evOn(x).slice(0, 3).map(e => html`<i class="k${KIND.indexOf(e.kind)}"></i>`)}</span></button>`}</td>`)}</tr>`)}</tbody></table></div>`);
+      <ul class="ups">${next.slice(1).map(e => html`<li><button data-act="dayGo" data-id="${e.on}"><i class="k${kc(e)}"></i><b>${dName(e.on)}</b><span>${e.title}</span><small>${D(e)}</small></button></li>`)}</ul></div>
+      <table class="mini"><thead><tr>${[...DOW].map(x => html`<th scope="col">${x}</th>`)}</tr></thead><tbody>${weeks(d.slice(0, 7)).map(w => html`<tr>${w.map(x => html`<td>${x && html`<button class="${x === d && 'now'} ${x < d && 'old'} ${HOL[x] && 'hol'}" title="${HOL[x]}" data-act="dayGo" data-id="${x}" aria-label="${dName(x)} ${HOL[x] || ''} 일정 ${evOn(x).length}건">${+x.slice(8)}<span>${evOn(x).slice(0, 3).map(e => html`<i class="k${kc(e)}"></i>`)}</span></button>`}</td>`)}</tr>`)}</tbody></table></div>`);
     /* 대여·회수 */
     const ls = loanList().filter(l => OPEN.includes(l.status) && (inV(l.from) || inV(l.to)));
     put($('#dLoan'), html`<div class="bh"><h3>대여·회수 <span class="cntp">${ls.length}건</span></h3>${allBtn('loans', '대여')}</div>
@@ -1338,7 +1338,7 @@
   }
 
   /* ----- 스케줄 ----- */
-  const KIND = ['일반', '점검', '협의체', '교육', '장비'];
+  const KIND = ['일반', '점검', '협의체', '교육', '장비'], KT = '학습·육성', kc = e => e.turn ? 5 : KIND.indexOf(e.kind);
   const canEv = k => admin || k === mySite() || (k === 'A' && mgr);   // 공통 일정은 현장 관리자부터(서버 규칙도 같음)
   const allEv = () => [...list(events), ...turnEv()];
   const evOn = d => allEv().filter(e => inV(e.site) && e.date <= d && (e.end || e.date) >= d).sort((a, b) => (a.time || '').localeCompare(b.time || '') || a.at - b.at);
@@ -1353,10 +1353,10 @@
     if (!F.day) F.day = today(); if (!F.mon) F.mon = F.day.slice(0, 7);
     const m = F.mon, d = F.day, sel = evOn(d);
     put($('#main'), html`<div class="mhead"><h2>공통 스케줄</h2><div class="ac"><button class="btn sm" data-act="mon" data-id="-1" aria-label="이전 달">◀</button><b class="mlabel">${mName(m)}</b><button class="btn sm" data-act="mon" data-id="1" aria-label="다음 달">▶</button><button class="btn sm" data-act="mon" data-id="0">오늘</button>${!hq() && html`<button class="btn main sm" data-act="evAdd">+ 일정</button>`}${viewPick()}</div></div>
-      <section class="box"><table class="cal"><thead><tr>${[...DOW].map(x => html`<th scope="col">${x}</th>`)}</tr></thead><tbody>${weeks(m).map(w => html`<tr>${w.map(x => { const a = x ? evOn(x) : []; return html`<td>${x && html`<button data-act="day" data-id="${x}" class="${x === today() && 'now'} ${HOL[x] && 'hol'}" aria-pressed="${x === d}" aria-label="${dName(x)} ${HOL[x] || ''} 일정 ${a.length}건"><b>${+x.slice(8)}</b>${HOL[x] && html`<span class="hn">${HOL[x]}</span>`}${a.slice(0, 3).map(e => html`<span class="ev k${KIND.indexOf(e.kind)}">${e.title} <small>[${siteA(e.site)}]</small></span>`)}${a.length > 3 && html`<span class="evm">+${a.length - 3}건</span>`}</button>`}</td>`; })}</tr>`)}</tbody></table>
-      <p class="legend">${KIND.map((k, i) => html`<span><i class="k${i}"></i>${k}</span>`)}<span class="hn">빨간 글씨는 공휴일</span></p>${m.slice(0, 4) > HOLY && html`<p class="hint">${m.slice(0, 4)}년 공휴일은 정부가 발표한 뒤 넣습니다.</p>`}</section>
+      <section class="box"><table class="cal"><thead><tr>${[...DOW].map(x => html`<th scope="col">${x}</th>`)}</tr></thead><tbody>${weeks(m).map(w => html`<tr>${w.map(x => { const a = x ? evOn(x) : []; return html`<td>${x && html`<button data-act="day" data-id="${x}" class="${x === today() && 'now'} ${HOL[x] && 'hol'}" aria-pressed="${x === d}" aria-label="${dName(x)} ${HOL[x] || ''} 일정 ${a.length}건"><b>${+x.slice(8)}</b>${HOL[x] && html`<span class="hn">${HOL[x]}</span>`}${a.slice(0, 3).map(e => html`<span class="ev k${kc(e)}">${e.title} <small>[${siteA(e.site)}]</small></span>`)}${a.length > 3 && html`<span class="evm">+${a.length - 3}건</span>`}</button>`}</td>`; })}</tr>`)}</tbody></table>
+      <p class="legend">${[...KIND, KT].map((k, i) => html`<span><i class="k${i}"></i>${k}</span>`)}<span class="hn">빨간 글씨는 공휴일</span></p>${m.slice(0, 4) > HOLY && html`<p class="hint">${m.slice(0, 4)}년 공휴일은 정부가 발표한 뒤 넣습니다.</p>`}</section>
       <section class="box" id="dayBox"><div class="bh"><h3>${dName(d)} ${HOL[d] && html`<span class="hn">${HOL[d]}</span> `}일정 <span class="cntp">${sel.length}건</span></h3>${!hq() && html`<button class="btn sm" data-act="evAdd" data-id="${d}">이 날에 추가</button>`}</div>
-      ${events === null ? html`<p class="hint">불러오는 중입니다…</p>` : sel.length ? html`<ul class="rows">${sel.map(e => html`<li><div class="evr"><i class="k${KIND.indexOf(e.kind)}"></i><span><b>${e.title}</b><small>${siteA(e.site)} · ${e.kind}${e.time && ` · ${e.time}`}${e.end && ` · ${dName(e.date)} ~ ${dName(e.end)}`}</small>${e.memo && html`<small>${e.memo}</small>`}${e.turn && turnList(e.turn).filter(t => t.date === e.date && inT(t)).map(t => html`<small>${site(t.from).name} → ${site(t.to).name} · ${whoOf(t)}</small>`)}<small>${e.turn ? '학습·육성에서 자동으로 표시' : `${e.byName} 등록`}</small></span>${e.turn ? html`<button class="btn sm" data-act="learnGo" data-id="${e.id}">보기</button>` : canEv(e.site) && html`<button class="btn sm" data-act="evEdit" data-id="${e.id}">수정</button>`}</div></li>`)}</ul>` : html`<p class="hint">이 날은 일정이 없습니다.</p>`}</section>`);
+      ${events === null ? html`<p class="hint">불러오는 중입니다…</p>` : sel.length ? html`<ul class="rows">${sel.map(e => html`<li><div class="evr"><i class="k${kc(e)}"></i><span><b>${e.title}</b><small>${siteA(e.site)} · ${e.kind}${e.time && ` · ${e.time}`}${e.end && ` · ${dName(e.date)} ~ ${dName(e.end)}`}</small>${e.memo && html`<small>${e.memo}</small>`}${e.turn && e.rows.map(x => html`<small>${x}</small>`)}<small>${e.turn ? '학습·육성에서 자동으로 표시' : `${e.byName} 등록`}</small></span>${e.turn ? html`<button class="btn sm" data-act="learnGo" data-id="${e.id}">보기</button>` : canEv(e.site) && html`<button class="btn sm" data-act="evEdit" data-id="${e.id}">수정</button>`}</div></li>`)}</ul>` : html`<p class="hint">이 날은 일정이 없습니다.</p>`}</section>`);
   }
   /* 한 번 더 눌러야 지워지는 삭제 버튼 */
   const bindDel = (f, path) => { const b = $('#del', f); if (b) b.onclick = async () => {
@@ -1582,12 +1582,14 @@
     const d = today(), a = list(turns), mine = a.filter(t => t.from === mySite());
     return { log: mine.filter(t => t.date <= d && !tlogs[t.id]).length, who: mine.filter(t => t.kind === 'S' && !t.who && t.date >= d && t.date <= plus(d, 7)).length, ok: lead() ? a.filter(t => tlogs[t.id] && !tlogs[t.id].ok).length : 0 };
   }
-  /* 달력에 자동으로 나오는 방문 일정: 같은 날 여러 곳이면 한 줄로 */
+  /* 달력에 자동으로 나오는 학습·육성 일정: 방문은 같은 날 여러 곳이면 한 줄로, 운영책임자 면담은 멘티 현장별로. 원본은 turns·council 하나뿐이라 고치거나 지우면 달력도 바로 바뀜 */
   function turnEv() {
-    const g = {};
-    for (const t of list(turns).filter(inT)) { const k = t.kind + t.date, e = g[k] = g[k] || { id: k, turn: t.kind, site: 'A', kind: '교육', date: t.date, time: t.time, at: 0, n: 0 }; e.n++; if (t.time < e.time) e.time = t.time; }
-    return Object.values(g).map(e => ({ ...e, title: `${LN[e.turn]} ${e.n}곳 방문` }));
+    const g = {}, add = (id, e, row) => { const x = g[id] = g[id] || { id, kind: KT, at: 0, rows: [], ...e }; x.rows.push(row); };
+    for (const k of ['S', 'M']) for (const t of turnList(k).filter(inT)) add(k + t.date, { turn: k, site: 'A', date: t.date, time: t.time }, `${site(t.from).name} → ${site(t.to).name} · ${whoOf(t)}`);
+    for (const m of mentees()) if (m.meet) add('M' + m.meet + m.site, { turn: 'M', site: m.site, date: m.meet, meet: true }, `멘티 ${m.name}`);
+    return Object.values(g).map(e => ({ ...e, title: e.meet ? '운영책임자 면담' : `${LN[e.turn]} ${e.rows.length}곳 방문` }));
   }
+  const showOn = d => { F.day = d; F.mon = d.slice(0, 7); };   // 저장한 날짜로 달력을 맞춤
   const byDay = a => Object.entries(a.reduce((o, t) => { (o[t.date] = o[t.date] || []).push(t); return o; }, {}));
 
   function viewLearn() {
@@ -1690,7 +1692,7 @@
       need(); const m = !S && !id && ms.find(x => x.id === d.mid), to = S ? d.to : m ? m.site : t.to; if (d.from === to) throw say(S ? '다른 현장을 골라 주세요.' : '멘티와 다른 현장의 멘토를 골라 주세요.');
       const who = S ? [d.a, d.b].map(x => x.replace(/,/g, ' ').trim()).filter(Boolean).join(', ') : mentors()[d.from];
       await DB.update({ ['turns/' + (id || DB.key())]: turnRec({ kind, date: d.date, time: d.time, from: d.from, to, who, mid: S ? null : m ? m.id : t.mid, mname: S ? null : m ? m.name : t.mname }) });
-      F.lm = d.date.slice(0, 7); dlg.close(); render(); toast('방문 일정을 저장했습니다.');
+      F.lm = d.date.slice(0, 7); showOn(d.date); dlg.close(); render(); toast('저장했습니다. 스케줄 달력에도 나옵니다.');
     });
   }
   /* 돌아가며 방문: i번째 현장은 주마다 다음 현장으로 한 칸씩 더 밀림. 공휴일과 이미 있는 방문은 건너뜀 */
@@ -1718,7 +1720,7 @@
     };
     const show = () => { const { out, skip } = make(); put($('#pv'), html`${byDay(out).map(([d, g]) => html`<p><b>${dName(d)}</b> ${g.map(t => S ? `${site(t.from).name} → ${site(t.to).name}` : `${t.who} → ${t.mname}`).join(', ')}</p>`)}${skip.length > 0 && html`<p class="hint">공휴일은 건너뜁니다: ${skip.join(', ')}</p>`}${!out.length && html`<p class="hint">새로 만들 방문이 없습니다. 날짜와 현장을 확인해 주세요.</p>`}`); };
     f.addEventListener('change', show); show();
-    onSubmit(f, async () => { need(); const { out } = make(); if (!out.length) throw say('새로 만들 방문이 없습니다.'); await DB.update(Object.fromEntries(out.map(t => ['turns/' + DB.key(), turnRec(t)]))); F.lm = out[0].date.slice(0, 7); dlg.close(); render(); toast(`방문 ${out.length}건을 만들었습니다.`); });
+    onSubmit(f, async () => { need(); const { out } = make(); if (!out.length) throw say('새로 만들 방문이 없습니다.'); await DB.update(Object.fromEntries(out.map(t => ['turns/' + DB.key(), turnRec(t)]))); F.lm = out[0].date.slice(0, 7); showOn(out[0].date); dlg.close(); render(); toast(`방문 ${out.length}건을 만들었습니다. 스케줄 달력에도 나옵니다.`); });
   }
   function mentorForm() {
     const ks = CFG.order.filter(k => lead() || k === mySite());
@@ -1739,7 +1741,7 @@
     const f = $('#f'); bindDel(f, id && { ['council/mentees/' + id]: null, ...turnGone(ahead) });
     onSubmit(f, async d => {
       need(); const name = d.name.trim(); if (!name) throw say('이름을 적어 주세요.'); if (d.pick && !d.meet) throw say('멘토를 선정하기 전에 면담일을 적어 주세요.');
-      await DB.update({ ['council/mentees/' + (id || DB.key())]: { name, site: id ? m.site : d.site, batch: +d.batch, meet: d.meet || null, pick: d.pick || null, at: DB.now() }, ...Object.fromEntries(name !== m.name ? ahead.map(t => [`turns/${t}/mname`, name]) : []) }); dlg.close(); toast('저장했습니다.');
+      await DB.update({ ['council/mentees/' + (id || DB.key())]: { name, site: id ? m.site : d.site, batch: +d.batch, meet: d.meet || null, pick: d.pick || null, at: DB.now() }, ...Object.fromEntries(name !== m.name ? ahead.map(t => [`turns/${t}/mname`, name]) : []) }); const nw = d.meet && d.meet !== m.meet; if (nw) showOn(d.meet); dlg.close(); toast(nw ? '저장했습니다. 면담일은 스케줄 달력에도 나옵니다.' : '저장했습니다.');
     });
   }
   function headForm() {
@@ -1903,7 +1905,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 43;   // sw.js 의 CACHE 번호와 같게
+  const VER = 44;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = hq() ? [
