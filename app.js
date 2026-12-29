@@ -315,11 +315,11 @@
   const pushAuto = () => { if (me && me.status === 'approved' && Notification_ok() && DB.pushReady() && !DB.pushOn()) pushGo('auto'); };
 
   /* ===== 큰 틀 ===== */
-  const TABS = () => [['dash', '대시보드'], ['sched', '스케줄'], ['hw', '고위험'], ['learn', '학습·육성'], ['map', '위치도'], ['items', '자재'], ['loans', '대여'], ['ledger', '대장'], ['sos', 'SOS'], ...(admin || mgr ? [['admin', '승인']] : []), ['me', '내 정보']];
-  /* 큰 묶음 하나: 이름은 GROUP 만 고치면 모든 화면에서 바뀜 */
-  const GROUP = '자재관리', INNER = ['map', 'items', 'loans', 'ledger'];
-  const inner = k => INNER.includes(k);
-  const MAIN = () => TABS().filter(([k]) => k === 'map' || !inner(k)).map(([k, t]) => k === 'map' ? ['map', GROUP] : [k, t]);   // 묶음을 누르면 위치도부터
+  const TABS = () => [['dash', '대시보드'], ['sched', '달력'], ['learn', '학습·육성'], ['hw', '고위험'], ['map', '위치도'], ['items', '자재'], ['loans', '대여'], ['ledger', '대장'], ['sos', 'SOS'], ...(admin || mgr ? [['admin', '승인']] : []), ['me', '내 정보']];
+  /* 큰 묶음: 이름과 안에 든 화면. 묶음을 누르면 첫 화면부터 */
+  const GROUPS = [['스케줄', ['sched', 'learn']], ['자재관리', ['map', 'items', 'loans', 'ledger']]];
+  const grp = k => GROUPS.find(g => g[1].includes(k));
+  const MAIN = () => TABS().filter(([k]) => !grp(k) || grp(k)[1][0] === k).map(([k, t]) => grp(k) ? [k, grp(k)[0]] : [k, t]);
   const FOOT = ['dash', 'sched', 'hw', 'map'];   // 휴대폰 아래 메뉴. 나머지는 '전체'에
   const ICON = {
     dash: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', sched: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', hw: 'M12 4l9 16H3zM12 10v4M12 17v.2', menu: 'M4 7h16M4 12h16M4 17h16',
@@ -333,7 +333,7 @@
     put(app, html`
       <header class="top"><img src="logo.png" alt="IPARK현대산업개발" width="822" height="88"><h1>시티오씨엘 현장 공조</h1><span class="who">${chip(me.site)} ${me.name}</span><button class="btn sosb" data-tab="sos">SOS<span id="sosn"></span></button></header>
       <nav id="nav" aria-label="메뉴"></nav>
-      <nav id="sub" aria-label="${GROUP}"></nav>
+      <nav id="sub"></nav>
       <div id="bars"></div>
       <main id="main" tabindex="-1"></main>
       <footer class="ft"><img src="slogan.png" alt="IPARK 삶을 바꾸는 비전" width="724" height="72"><span>시티오씨엘 7·8·9단지 · 용현학익1블럭부지조성공사 · 송도역세권구역도시개발사업부지조성공사 공조</span><a href="privacy.html">개인정보 안내</a></footer>`);
@@ -345,13 +345,14 @@
   const counts = () => ({ loans: todo().length, sos: sosTodo().length, learn: Object.values(learnTodo()).reduce((s, n) => s + n, 0), admin: pending().filter(canOk).length + editList().filter(e => !e.ok).length });
   function draw(fresh) {
     if (!TABS().some(t => t[0] === tab)) { tab = 'dash'; fresh = true; }
-    const n = counts(), big = inner(tab) ? 'map' : tab, num = k => k === 'map' ? INNER.reduce((s, x) => s + (n[x] || 0), 0) : n[k] || 0, rest = MAIN().filter(([k]) => !FOOT.includes(k)), sum = rest.reduce((s, [k]) => s + (n[k] || 0), 0);
+    const n = counts(), g = grp(tab), big = g ? g[1][0] : tab, num = k => (grp(k) ? grp(k)[1] : [k]).reduce((s, x) => s + (n[x] || 0), 0), rest = MAIN().filter(([k]) => !FOOT.includes(k)), sum = rest.reduce((s, [k]) => s + (n[k] || 0), 0);
     const focusNav = document.activeElement && document.activeElement.closest('#nav, #sub');
-    put($('#nav'), html`${MAIN().map(([k, t]) => html`<button data-tab="${k}" class="${!FOOT.includes(k) && 'sub2'}" ${big === k ? new Raw(`aria-current="${k === 'map' ? 'true' : 'page'}"`) : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k === 'map' ? 'group' : k]}"/></svg>${t}${num(k) ? html`<b class="cnt" aria-label="처리할 일 ${num(k)}건">${num(k)}</b>` : ''}</button>`)}
+    put($('#nav'), html`${MAIN().map(([k, t]) => html`<button data-tab="${k}" class="${!FOOT.includes(k) && 'sub2'}" ${big === k ? new Raw(`aria-current="${grp(k) ? 'true' : 'page'}"`) : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k === 'map' ? 'group' : k]}"/></svg>${t}${num(k) ? html`<b class="cnt" aria-label="처리할 일 ${num(k)}건">${num(k)}</b>` : ''}</button>`)}
       <button class="all" data-act="menu" ${!FOOT.includes(big) && new Raw('aria-current="true"')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON.menu}"/></svg>전체${sum > 0 && html`<b class="cnt" aria-label="처리할 일 ${sum}건">${sum}</b>`}</button>`);
     put($('#sosn'), n.sos > 0 && html`<b class="cnt" aria-label="회신할 요청 ${n.sos}건">${n.sos}</b>`);
-    put($('#sub'), inner(tab) && TABS().filter(([k]) => inner(k)).map(([k, t]) => html`<button data-tab="${k}" ${tab === k ? new Raw('aria-current="page"') : ''}>${t}${n[k] ? html`<b class="cnt" aria-label="처리할 일 ${n[k]}건">${n[k]}</b>` : ''}</button>`));
-    if (focusNav) $(`#${focusNav.id === 'sub' && inner(tab) ? 'sub' : 'nav'} [aria-current]`).focus();
+    $('#sub').setAttribute('aria-label', g ? g[0] : '세부 메뉴');
+    put($('#sub'), g && TABS().filter(([k]) => g[1].includes(k)).map(([k, t]) => html`<button data-tab="${k}" ${tab === k ? new Raw('aria-current="page"') : ''}>${t}${n[k] ? html`<b class="cnt" aria-label="처리할 일 ${n[k]}건">${n[k]}</b>` : ''}</button>`));
+    if (focusNav) $(`#${focusNav.id === 'sub' && g ? 'sub' : 'nav'} [aria-current]`).focus();
     drawBars();
     if (tab === 'dash') (fresh || !$('#dMap')) ? viewDash() : keep(drawDash);
     else if (tab === 'sched') keep(viewSched);
@@ -1316,7 +1317,7 @@
       <section class="box"><table class="cal"><thead><tr>${[...DOW].map(x => html`<th scope="col">${x}</th>`)}</tr></thead><tbody>${weeks(m).map(w => html`<tr>${w.map(x => { const a = x ? evOn(x) : []; return html`<td>${x && html`<button data-act="day" data-id="${x}" class="${x === today() && 'now'} ${HOL[x] && 'hol'}" aria-pressed="${x === d}" aria-label="${dName(x)} ${HOL[x] || ''} 일정 ${a.length}건"><b>${+x.slice(8)}</b>${HOL[x] && html`<span class="hn">${HOL[x]}</span>`}${a.slice(0, 3).map(e => html`<span class="ev k${KIND.indexOf(e.kind)}">${e.title} <small>[${siteA(e.site)}]</small></span>`)}${a.length > 3 && html`<span class="evm">+${a.length - 3}건</span>`}</button>`}</td>`; })}</tr>`)}</tbody></table>
       <p class="legend">${KIND.map((k, i) => html`<span><i class="k${i}"></i>${k}</span>`)}<span class="hn">빨간 글씨는 공휴일</span></p>${m.slice(0, 4) > HOLY && html`<p class="hint">${m.slice(0, 4)}년 공휴일은 정부가 발표한 뒤 넣습니다.</p>`}</section>
       <section class="box" id="dayBox"><div class="bh"><h3>${dName(d)} ${HOL[d] && html`<span class="hn">${HOL[d]}</span> `}일정 <span class="cntp">${sel.length}건</span></h3>${!hq() && html`<button class="btn sm" data-act="evAdd" data-id="${d}">이 날에 추가</button>`}</div>
-      ${events === null ? html`<p class="hint">불러오는 중입니다…</p>` : sel.length ? html`<ul class="rows">${sel.map(e => html`<li><div class="evr"><i class="k${KIND.indexOf(e.kind)}"></i><span><b>${e.title}</b><small>${siteA(e.site)} · ${e.kind}${e.time && ` · ${e.time}`}${e.end && ` · ${dName(e.date)} ~ ${dName(e.end)}`}</small>${e.memo && html`<small>${e.memo}</small>`}<small>${e.turn ? '학습·육성에서 자동으로 표시' : `${e.byName} 등록`}</small></span>${e.turn ? html`<button class="btn sm" data-act="learnGo" data-id="${e.id}">보기</button>` : canEv(e.site) && html`<button class="btn sm" data-act="evEdit" data-id="${e.id}">수정</button>`}</div></li>`)}</ul>` : html`<p class="hint">이 날은 일정이 없습니다.</p>`}</section>`);
+      ${events === null ? html`<p class="hint">불러오는 중입니다…</p>` : sel.length ? html`<ul class="rows">${sel.map(e => html`<li><div class="evr"><i class="k${KIND.indexOf(e.kind)}"></i><span><b>${e.title}</b><small>${siteA(e.site)} · ${e.kind}${e.time && ` · ${e.time}`}${e.end && ` · ${dName(e.date)} ~ ${dName(e.end)}`}</small>${e.memo && html`<small>${e.memo}</small>`}${e.turn && turnList(e.turn).filter(t => t.date === e.date && inT(t)).map(t => html`<small>${site(t.from).name} → ${site(t.to).name} · ${whoOf(t)}</small>`)}<small>${e.turn ? '학습·육성에서 자동으로 표시' : `${e.byName} 등록`}</small></span>${e.turn ? html`<button class="btn sm" data-act="learnGo" data-id="${e.id}">보기</button>` : canEv(e.site) && html`<button class="btn sm" data-act="evEdit" data-id="${e.id}">수정</button>`}</div></li>`)}</ul>` : html`<p class="hint">이 날은 일정이 없습니다.</p>`}</section>`);
   }
   /* 한 번 더 눌러야 지워지는 삭제 버튼 */
   const bindDel = (f, path) => { const b = $('#del', f); if (b) b.onclick = async () => {
@@ -1510,7 +1511,7 @@
     });
   }
   const PLAN_ACT = {
-    menu: () => openDlg(html`<div class="how"><h2>전체 메뉴</h2>${[[GROUP, TABS().filter(([k]) => inner(k))], ['', TABS().filter(([k]) => !inner(k))]].map(([h, a]) => html`${h && html`<h3>${h}</h3>`}<div class="menu ${h && 'm4'}">${a.map(([k, t]) => html`<button type="button" data-go="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${t}${counts()[k] ? html`<b class="cnt">${counts()[k]}</b>` : ''}</button>`)}</div>`)}<button type="button" class="btn" data-close>닫기</button></div>`),
+    menu: () => openDlg(html`<div class="how"><h2>전체 메뉴</h2>${[...GROUPS.map(([h, a]) => [h, TABS().filter(([k]) => a.includes(k))]), ['', TABS().filter(([k]) => !grp(k))]].map(([h, a]) => html`${h && html`<h3>${h}</h3>`}<div class="menu ${a.length === 4 && h && 'm4'}">${a.map(([k, t]) => html`<button type="button" data-go="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${t}${counts()[k] ? html`<b class="cnt">${counts()[k]}</b>` : ''}</button>`)}</div>`)}<button type="button" class="btn" data-close>닫기</button></div>`),
     dmSet: k => { F.dm = k; segSync(); drawDash(); }, mapBig, mapEdit: k => mapEdit(k),
     nowV: k => { F.view = F.view === k ? 'all' : k; keep(viewDash); },
     dayGo: d => { F.day = d; F.mon = d.slice(0, 7); goTab('sched'); }, day: d => { F.day = d; keep(viewSched); if (innerWidth < 768) $('#dayBox').scrollIntoView({ block: 'nearest' }); },
@@ -1863,7 +1864,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 41;   // sw.js 의 CACHE 번호와 같게
+  const VER = 42;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = hq() ? [
