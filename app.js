@@ -1078,7 +1078,7 @@
   /* 위치도 묶음: 7·8·9단지는 한 지도, 나머지 현장은 따로 */
   const GRP = [['C', ['7', '8', '9']], ['I', ['I']], ['S', ['S']]], GT = { C: '시티오씨엘 7·8·9단지', I: CFG.sites.I.name, S: CFG.sites.S.name };
   const groups = () => F.view === 'all' ? GRP : GRP.filter(g => g[1].includes(F.view));
-  const grpMap = ks => ({ fit: true, focus: F.view, ...(off(ks[0]) ? { photo: photos[ks[0]] } : { only: ks }) });
+  const grpMap = ks => ({ fit: true, short: true, focus: F.view, ...(off(ks[0]) ? { photo: photos[ks[0]] } : { only: ks }) });
   function viewDash() {
     const d = today(), gs = groups();
     put($('#main'), html`<div class="mhead dhead"><h2>오늘의 현장 현황 <small>${dName(d)}</small></h2>${viewPick()}</div>
@@ -1365,7 +1365,7 @@
       <button type="button" class="btn" data-close>닫기</button></div>`);
     const go = id => { dlg.close(); PLAN_ACT.hazSee(id); };
     const pin = on.flatMap((h, i) => zoneOf(h).map(o => { const [x, y] = midOf(o, k); return { x, y, n: i + 1, site: k, col: hex(h), id: h.id, label: `${i + 1}. ${h.name} (${h.place})` }; }));
-    if ($('#pick')) MapView($('#pick'), { ...mapOn(k), pins: pin, areas: on.flatMap(areasOf), gates: gatesOn([k], off(k) ? photos[k] : null), onPin: i => go(pin[i].id) });
+    if ($('#pick')) MapView($('#pick'), { ...mapOn(k), pins: pin, areas: on.flatMap(areasOf), gates: gatesOn([k], off(k) ? photos[k] : null), short: true, onPin: i => go(pin[i].id) });
     dlg.querySelectorAll('[data-hsee]').forEach(b => { b.onclick = () => go(b.dataset.hsee); });
   }
   const hazRow = d => ({ site: d.site, date: d.date, type: typeOf(d), time: d.time, people: +d.people, x: d.x == null ? null : d.x, y: d.y == null ? null : d.y, zone: d.zone || null, tone: d.tone == null || d.tone === '' ? null : +d.tone, ...Object.fromEntries(Object.keys(HMAX).map(k => [k, String(d[k] || '').trim() || null])), by: authUser.uid, byName: me.name, at: DB.now() });
@@ -1740,7 +1740,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 37;   // sw.js 의 CACHE 번호와 같게
+  const VER = 38;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = hq() ? [

@@ -18,7 +18,7 @@
   /* opt: only['7','8','9'] 또는 ['I']면 그 부지만 떼어서 보임. fit이면 비율을 고정하지 않고 칸을 가득 채움(높이는 CSS)
      photo{img,w,h}가 있으면 현장 전경사진(가로 1000 기준 좌표), 없으면 항공 위치도
      focus(처음 볼 현장), hide(이름표를 뺄 현장: 자리를 찍을 때 가리지 않게), pins[{x,y,n,site,label}], onPin(i), onPick(x,y)
-     gates[{x,y,name,site}], onGate(i): 게이트. 현장 색 네모 표지. 지도가 작게 보일 때는 G1처럼 줄여 적음
+     gates[{x,y,name,site}], onGate(i): 게이트. 현장 색 네모 표지. 지도가 작게 보일 때는 G1처럼 줄여 적음. short면 많이 확대했을 때만 이름을 다 적음(대시보드)
      areas[{a, site, c, t, p, col}]: a = 'all' | [x1,y1,x2,y2](옛 네모) | [x,y,x,y,x,y,…](점을 이은 모양). c면 찍는 중이라 점선과 모서리 점으로 보임. t는 p 자리에 적는 이름. col은 협력업체 색(핀도 같음, 핀에 없으면 현장 색) */
   window.MapView = function (el, opt) {
     if (!opt.photo && MapView.load) MapView.load();   // 배경 사진은 승인된 사람만 DB에서 받음
@@ -66,19 +66,37 @@
       const k = v.w / (svg.clientWidth || 600);   // 화면에서 글자 크기를 일정하게
       const small = k > 3 ? .68 : 1;               // 휴대폰 전체 보기에서는 핀·이름표를 줄여 서로 덜 가리게
       const at = (x, y) => `transform="translate(${x} ${y}) scale(${k * small})"`;
+      const spot = gateSpots(k * small, k);
       top.innerHTML = (ph ? [] : Object.keys(LABEL).filter(x => x[0] !== opt.hide && on(x[0]))).map(key => {
         const s = key[0];
         const t = s === 'I' ? ['용현학익1블럭', '부지조성공사'] : [CFG.sites[s].name], w = Math.max(...t.map(x => x.length)) * 14 + 16;
         return `<g ${at(...LABEL[key])} pointer-events="none"><rect x="${-w / 2}" y="-13" width="${w}" height="${8 + t.length * 18}" rx="4" fill="#fff" stroke="${COLOR[s]}" stroke-width="2"/>${t.map((x, i) => `<text y="${5 + i * 18}" text-anchor="middle" font-size="14" font-weight="700" fill="${COLOR[s]}">${x}</text>`).join('')}</g>`;
       }).join('') + gates.map((q, i) => {
-        const t = gateText(q, k), w = [...t].reduce((n, c) => n + (c > '\u00ff' ? 13 : 8), 12);
-        return `<g ${at(q.x, q.y)} class="mv-gate" ${opt.onGate ? `role="button" tabindex="0" data-i="${i}"` : 'pointer-events="none"'}><title></title><rect x="${-Math.max(w, 40) / 2}" y="-34" width="${Math.max(w, 40)}" height="40" fill="transparent"/><path d="M0 0L-6-9H${-w / 2}V-30H${w / 2}V-9H6Z" fill="${COLOR[q.site]}" stroke="#fff" stroke-width="2" stroke-linejoin="round" paint-order="stroke"/><text y="-15" text-anchor="middle" font-size="13" font-weight="700" fill="#fff"></text></g>`;
+        const [w, cx, cy] = spot[i];
+        return `<g ${at(q.x, q.y)} class="mv-gate" ${opt.onGate ? `role="button" tabindex="0" data-i="${i}"` : 'pointer-events="none"'}><title></title><rect x="${cx - Math.max(w, 36) / 2}" y="${cy - 18}" width="${Math.max(w, 36)}" height="36" fill="transparent"/><path d="M0 0L${cx} ${cy}" stroke="#fff" stroke-width="4"/><path d="M0 0L${cx} ${cy}" stroke="${COLOR[q.site]}" stroke-width="2"/><circle r="4" fill="${COLOR[q.site]}" stroke="#fff" stroke-width="1.5"/><rect x="${cx - w / 2}" y="${cy - 9}" width="${w}" height="18" rx="3" fill="${COLOR[q.site]}" stroke="#fff" stroke-width="1.5"/><text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff"></text></g>`;
       }).join('') + pins.map((p, i) =>
         `<g ${at(p.x, p.y)} class="mv-pin" ${opt.onPin ? `role="button" tabindex="0" data-i="${i}"` : ''}><title></title><circle r="22" fill="transparent"/><path d="M0 0C-5-8-14-13-14-24a14 14 0 1 1 28 0C14-13 5-8 0 0Z" fill="${p.col || COLOR[p.site]}" stroke="${p.col && p.col !== '#212121' ? '#212121' : '#fff'}" stroke-width="2.5"/><text y="-19" text-anchor="middle" font-size="13" font-weight="700" fill="${p.col && p.col !== '#212121' ? '#212121' : '#fff'}">${p.n || ''}</text></g>`).join('');
       top.querySelectorAll('.mv-gate').forEach((e, i) => { const q = gates[i]; e.querySelector('title').textContent = `${CFG.sites[q.site].name} ${q.name}`; e.querySelector('text').textContent = gateText(q, k); });
       top.querySelectorAll('.mv-pin').forEach((e, i) => { e.querySelector('title').textContent = pins[i].label || ''; });
     }
-    const gateText = (q, k) => ph || k <= 1.05 ? q.name : MapView.gate(q.name);
+    const gateText = (q, k) => (opt.short ? k <= .55 : ph || k <= 1.05) ? q.name : MapView.gate(q.name);
+    /* 게이트 이름표 자리: 게이트에는 점만 찍고 이름표는 현장 바깥쪽에 둠. 핀·현장 이름표·다른 게이트와 겹치면 옆으로 돌림 */
+    function gateSpots(s, k) {
+      const hit = (a, b) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
+      const used = [...pins.map(p => [p.x / s - 16, p.y / s - 40, 32, 42]), ...gates.map(q => [q.x / s - 5, q.y / s - 5, 10, 10]),
+        ...(ph ? [] : Object.keys(LABEL).filter(x => x[0] !== opt.hide && on(x[0])).map(x => x[0] === 'I' ? [LABEL[x][0] / s - 57, LABEL[x][1] / s - 13, 114, 44] : [LABEL[x][0] / s - 30, LABEL[x][1] / s - 13, 60, 26]))];
+      const z = 60 * k / s, view = [v.x / s, v.y / s, v.w / s, v.h / s], btn = [view[0] + view[2] - z, view[1], z, z * 1.8];   // 확대 버튼 자리도 피함
+      return gates.map(q => {
+        const w = [...gateText(q, k)].reduce((n, c) => n + (c > '\u00ff' ? 12 : 7.5), 10), x = q.x / s, y = q.y / s;
+        const [ox, oy] = ph ? [500, all.h / 2] : q.site === 'I' ? [q.x, q.y + 1] : LABEL[q.site], a0 = Math.atan2(q.y - oy, q.x - ox); let best = null;
+        [0, .5, -.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI].forEach((d, n) => {
+          const cx = Math.cos(a0 + d) * (w / 2 + 11), cy = Math.sin(a0 + d) * 20, b = [x + cx - w / 2 - 2, y + cy - 11, w + 4, 22];
+          const c = [...used, btn].reduce((t, o) => t + hit(b, o), 0) + (b[2] * b[3] - hit(b, view)) * 2 + n * 12;
+          if (!best || c < best.c) best = { c, b, r: [w, cx, cy] };
+        });
+        used.push(best.b); return best.r;
+      });
+    }
     const toMap = e => {
       const r = svg.getBoundingClientRect();
       return [v.x + (e.clientX - r.left) / r.width * v.w, v.y + (e.clientY - r.top) / r.height * v.h];
