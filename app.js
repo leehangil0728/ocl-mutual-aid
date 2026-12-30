@@ -210,6 +210,23 @@
     $('#out').onclick = () => DB.logout();
   }
 
+  /* 비밀번호를 초기화한 사람: 새 비밀번호를 정해야 들어감 */
+  function viewTemp() {
+    if ($('#tempF')) return;   // 적던 내용을 지우지 않음
+    put(app, html`<main class="gate">${head}<form id="tempF" class="card"><h2>새 비밀번호 정하기</h2><p>비밀번호가 초기화되었습니다. 앞으로 쓸 비밀번호를 정해 주세요.</p>
+      <input type="text" autocomplete="username" value="${me.sabun}" hidden><label>받은 임시 비밀번호<input name="a" type="password" autocomplete="current-password" autocapitalize="off" required></label>
+      <label>새 비밀번호 <small>8자 이상, 사번은 쓸 수 없음</small><input name="b" type="password" autocomplete="new-password" minlength="8" required></label><label>새 비밀번호 확인<input name="c" type="password" autocomplete="new-password" minlength="8" required></label>
+      <p class="err" role="alert"></p><button type="submit" class="btn main">정하고 들어가기</button><button type="button" class="btn" id="out">로그아웃</button></form></main>`);
+    $('#out').onclick = () => DB.logout();
+    onSubmit($('#tempF'), async d => { await newPw(d); await DB.update({ ['pwTemp/' + authUser.uid]: null }); toast('비밀번호를 정했습니다.'); });
+  }
+  async function newPw(d) {
+    if (d.b !== d.c) throw say('새 비밀번호 두 개가 서로 다릅니다.');
+    if (d.b === d.a) throw say('지금 비밀번호와 다른 것으로 정해 주세요.');
+    if (d.b.toLowerCase().includes(me.sabun)) throw say('비밀번호에 사번을 넣지 마세요.');
+    try { await DB.changePw(d.a, d.b); } catch (e) { if (/wrong-password|invalid-credential|invalid-login/.test(e.code || '')) throw say('지금 비밀번호가 맞지 않습니다.'); throw e; }
+  }
+
   /* 로그인 상태가 바뀔 때마다 여기서 시작 */
   function reset() { ideas = null; ideaBy = {}; known = false; offs.forEach(f => f()); offs = []; items = {}; loans = null; users = {}; MapView.load = null; MapView.src = ''; me = null; admin = false; edits = null; placing = false; maps = []; if (offSos) offSos(); offSos = null; sos = null; if (offLog) offLog(); offLog = null; logs = null; F.led = ''; if (offUsers) offUsers(); offUsers = null; mgr = false; mgrs = {}; photos = {}; photoWait = {}; fits = {}; gates = {}; gateAt = null; byItem = {}; held = {}; draft = null; events = null; hz = {}; council = {}; turns = null; tlogs = {}; teach = null; F.tq = ''; openHz.clear(); }
   function enter(u) {
@@ -219,16 +236,18 @@
     asBoss = false;
     let started = false;
     const fail = e => { console.error(e); put(app, html`<main class="gate">${head}<div class="card"><h2>연결하지 못했습니다</h2><p>${why(e)}</p><button class="btn main" id="re">다시 시도</button></div></main>`); $('#re').onclick = () => location.reload(); };
-    let adminKnown = false, first = true;
+    let adminKnown = false, first = true, temp = null;   // temp: 임시 비밀번호로 들어온 사람(새로 정하기 전에는 못 씀)
     const go = () => {
-      if (!adminKnown || first || signing) return;
+      if (!adminKnown || first || temp === null || signing) return;
       if (!me) return started ? (reset(), enter(authUser)) : viewJoin(true);
       if (admin && me.status !== 'approved') return DB.update({ [`users/${u.uid}/status`]: 'approved' }).catch(fail);
       if (me.status !== 'approved') { if (started) return enter(authUser); return viewWait(); }
+      if (temp) return started ? enter(authUser) : viewTemp();
       if (started) return render();
       started = true; start();
     };
     offs.push(DB.on('admins/' + u.uid, v => { admin = v === true; adminKnown = known = true; go(); gateMaint(); }, fail));
+    offs.push(DB.on('pwTemp/' + u.uid, v => { temp = !!v; go(); }, fail));
     offs.push(DB.on('users/' + u.uid, v => {
       const moved = started && me && v && (v.site !== me.site || v.name !== me.name);
       me = v; first = false;
@@ -2130,6 +2149,22 @@
     bindTitle($('#f'));
     onSubmit($('#f'), async d => { need(); await DB.update({ [`users/${id}/name`]: d.name.trim(), [`users/${id}/phone`]: d.phone.trim(), [`users/${id}/title`]: readTitle(d) }); dlg.close(); toast('저장했습니다.'); });
   }
+  /* 총괄 관리자만: 임시 비밀번호는 이 창에 한 번만 나옴 */
+  function pwReset(id) {
+    const u = users[id];
+    openDlg(html`<form id="f"><h2>비밀번호 초기화</h2><p>${chip(u.site)} <b>${u.name}</b> · 사번 ${u.sabun}</p><p>먼저 ${tel(u.phone)}로 전화해 본인이 맞는지 확인하세요.</p>
+      <p class="hint">누르면 지금 비밀번호는 쓸 수 없게 되고 임시 비밀번호가 나옵니다. 가입 정보와 권한, 기록은 그대로입니다.</p>
+      <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main">초기화</button></div></form>`);
+    onSubmit($('#f'), async () => {
+      need(); let pw; const f = $('#f');
+      try { pw = await DB.resetPw(id); } catch (e) { console.error(e); throw say('초기화하지 못했습니다. 잠시 뒤 다시 해 주세요.'); }
+      if (!f.isConnected) toast('초기화했지만 창이 닫혀 임시 비밀번호를 보여 주지 못했습니다. 다시 초기화해 주세요.', true); else
+      openDlg(html`<div class="how"><h2>임시 비밀번호</h2><p>${chip(u.site)} <b>${u.name}</b> · 사번 ${u.sabun}</p><p class="tpw">${pw}</p>
+        <p>본인에게만 알려 주세요. 가운데 줄(-)도 함께 적습니다. 로그인하면 새 비밀번호를 정하게 됩니다.</p><p class="hint">이 창을 닫으면 다시 볼 수 없습니다. 잊었으면 한 번 더 초기화하세요.</p>
+        <div class="btns"><button type="button" class="btn" id="cp">복사</button><button type="button" class="btn main" data-close>닫기</button></div></div>`);
+      if ($('#cp')) $('#cp').onclick = () => navigator.clipboard.writeText(pw).then(() => toast('복사했습니다.'), () => toast('복사하지 못했습니다. 직접 적어 주세요.', true));
+    });
+  }
   function viewAdmin() {
     const ed = editList(), news = ed.filter(e => !e.ok), old = ed.filter(e => e.ok).slice(0, 30), wasOpen = !!$('#edOld[open]');
     const all = list(users).sort((a, b) => a.site.localeCompare(b.site) || a.name.localeCompare(b.name, 'ko'));
@@ -2148,7 +2183,7 @@
       ${groups.map(({ k, a }) => { const n = a.filter(u => u.status === 'approved').length; return html`<details class="sc site-users" data-k="${k}" ${!shutG.includes(k) && new Raw('open')}><summary><b><i class="sw s${k}"></i>${k === HQ ? '본사 담당자' : nameW(k)}</b><small>이용 중 ${n}명${a.length > n && ` · 중지·거절 ${a.length - n}명`}</small></summary>
       ${a.length ? html`<ul class="users">${a.map(u => !admin ? html`<li class="${u.status !== 'approved' && 'dim'}">${info(u)}<div class="ac">${lead(u) && u.status === 'approved' ? html`<b class="lead">현장 관리자</b>` : html`<span class="hint">${{ approved: '이용 중', blocked: '이용 중지', rejected: '거절' }[u.status]}</span>`}</div></li>` : html`<li class="${u.status !== 'approved' && 'dim'}">${info(u)}<div class="ac">${u.id === authUser.uid && html`<b class="lead">총괄 관리자</b>`}${lead(u) && u.id !== authUser.uid && html`<b class="lead">현장 관리자</b>`}${u.site === HQ && html`<b class="lead">본사 담당자</b>`}
         ${mover(u)}
-        ${u.id === authUser.uid ? '' : u.status === 'approved' ? html`${u.site !== HQ && html`<button class="btn sm" data-act="${lead(u) ? 'mgrOff' : 'mgrOn'}" data-id="${u.id}">${lead(u) ? '관리자 권한 해제' : '관리자 권한 부여'}</button>`}<button class="btn sm" data-act="userEdit" data-id="${u.id}">정보 수정</button><button class="btn sm" data-act="block" data-id="${u.id}">이용 중지</button>` : html`<span class="hint">${u.status === 'blocked' ? '이용 중지' : '거절함'}</span><button class="btn sm" data-act="ok" data-id="${u.id}">승인</button><button class="btn danger sm" data-act="erase" data-id="${u.id}">정보 삭제</button>`}</div></li>`)}</ul>` : html`<p class="hint">이용자가 없습니다.</p>`}</details>`; })}</section>
+        ${u.id === authUser.uid ? '' : u.status === 'approved' ? html`${u.site !== HQ && html`<button class="btn sm" data-act="${lead(u) ? 'mgrOff' : 'mgrOn'}" data-id="${u.id}">${lead(u) ? '관리자 권한 해제' : '관리자 권한 부여'}</button>`}<button class="btn sm" data-act="userEdit" data-id="${u.id}">정보 수정</button><button class="btn sm" data-act="block" data-id="${u.id}">이용 중지</button><button class="btn sm" data-act="pwReset" data-id="${u.id}">비밀번호 초기화</button>` : html`<span class="hint">${u.status === 'blocked' ? '이용 중지' : '거절함'}</span><button class="btn sm" data-act="ok" data-id="${u.id}">승인</button><button class="btn danger sm" data-act="erase" data-id="${u.id}">정보 삭제</button>`}</div></li>`)}</ul>` : html`<p class="hint">이용자가 없습니다.</p>`}</details>`; })}</section>
       ${old.length > 0 && html`<details id="edOld" ${wasOpen && new Raw('open')}><summary>지난 정보 수정 내역 ${old.length}건</summary><ul class="users">${old.map(editRow)}</ul></details>`}`);
   }
   async function setUser(id, status, m) {
@@ -2159,7 +2194,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 56;   // sw.js 의 CACHE 번호와 같게
+  const VER = 57;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = hq() ? [
@@ -2209,9 +2244,7 @@
       <label>새 비밀번호 <small>8자 이상, 사번은 쓸 수 없음</small><input name="b" type="password" autocomplete="new-password" minlength="8" required></label><label>새 비밀번호 확인<input name="c" type="password" autocomplete="new-password" minlength="8" required></label>
       <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn main">변경</button></div></form>`);
     onSubmit($('#f'), async d => {
-      if (d.b !== d.c) throw say('새 비밀번호 두 개가 서로 다릅니다.');
-      if (d.b.toLowerCase().includes(me.sabun)) throw say('비밀번호에 사번을 넣지 마세요.');
-      await DB.changePw(d.a, d.b); dlg.close(); toast('비밀번호를 바꿨습니다.');
+      await newPw(d); dlg.close(); toast('비밀번호를 바꿨습니다.');
     });
   }
   const how = (t, body) => openDlg(html`<div class="how"><h2>${t}</h2>${body}<button type="button" class="btn main" data-close>확인</button></div>`);
@@ -2229,7 +2262,7 @@
     where: id => { const i = locOf({ ...items[id] }), g = gateAs(i.site, i.place); if (dlg.open) dlg.close(); spotKey = i.site + '|' + (g ? g.name : i.place); F.map = i.site; layer = i.px != null ? 'photo' : 'air'; goTab('map'); },
     ret: async id => { await setLoan(id, { status: 'ret', retAt: DB.now(), retName: me.name, retTitle: me.title || null }); toast('반납 처리했습니다. 대여 현장이 회수를 확인하면 완료됩니다.'); },
     cancel: async id => { await setLoan(id, { status: 'cancel' }); toast('요청을 취소했습니다.'); },
-    userEdit: userForm,
+    userEdit: userForm, pwReset,
     edOk: async k => { await DB.update({ [`edits/${k}/ok`]: 'ok' }); toast('확인했습니다.'); },
     edBack: async k => { const [u, i] = k.split('/'), e = edits[u][i]; await DB.update({ [`users/${u}/phone`]: e.phone0 || null, [`users/${u}/title`]: e.title0 || null, [`edits/${k}/ok`]: 'back' }); toast('바꾸기 전으로 되돌렸습니다.'); },
     ok: id => setUser(id, 'approved', '승인했습니다.'), reject: id => setUser(id, 'rejected', '거절했습니다.'), block: id => setUser(id, 'blocked', '이용을 중지했습니다.'),

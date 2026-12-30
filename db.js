@@ -67,6 +67,14 @@
       await msg.deleteToken();
       token = null;
     },
+    /* 비밀번호 초기화(총괄 관리자만, 서버가 다시 확인). 임시 비밀번호를 돌려받음 */
+    async resetPw(id) {
+      const t = await auth.currentUser.getIdToken();
+      const r = await fetch(CFG.pushUrl, { method: 'POST', body: JSON.stringify({ t, kind: 'pwReset', id }) });
+      const v = await r.json().catch(() => ({}));
+      if (!v.pw) throw new Error('pwReset ' + (v.err || r.status));
+      return v.pw;
+    },
     /* 알림 서버에 '이 건이 바뀌었다'고만 알림. 누구에게 무엇을 보낼지는 서버가 DB를 읽어 정함 */
     async ping(kind, id) {
       if (!CFG.pushUrl) return;
