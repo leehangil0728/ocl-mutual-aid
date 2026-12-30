@@ -383,3 +383,5 @@ dialog:has(.mapbig) { width: min(1080px, calc(100vw - 16px)); } .mapbig .map svg
 
 /* 버전 52: 의견함 */
 .idea { padding: 10px 14px; background: var(--bg); overflow-wrap: anywhere; } .idea p { margin: 0; } .rows button b { overflow-wrap: anywhere; } #dMem .rows a { color: inherit; }
+.need.nm th, .need.nm td { white-space: normal; text-align: left; width: 50%; } #gds input { margin: 0 !important; }
+a.btn[data-guide] { color: var(--ink); display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }

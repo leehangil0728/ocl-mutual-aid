@@ -382,7 +382,7 @@
       <nav id="sub"></nav>
       <div id="bars"></div>
       <main id="main" tabindex="-1"></main>
-      <footer class="ft"><img src="slogan.png" alt="IPARK 삶을 바꾸는 비전" width="724" height="72"><span>시티오씨엘 7·8·9단지 · 용현학익1블럭부지조성공사 · 송도역세권구역도시개발사업부지조성공사 공조</span><a href="privacy.html">개인정보 안내</a></footer>`);
+      <footer class="ft"><img src="slogan.png" alt="IPARK 삶을 바꾸는 비전" width="724" height="72"><span>시티오씨엘 7·8·9단지 · 용현학익1블럭부지조성공사 · 송도역세권구역도시개발사업부지조성공사 공조</span>${guideA('', '사용 방법 안내서')}<a href="privacy.html">개인정보 안내</a></footer>`);
     draw(true);
   }
   function render() { if ($('#main')) draw(false); }
@@ -1271,7 +1271,7 @@
         <ul class="leg" id="dLeg" aria-label="지도 표시"></ul><p class="hint" id="dMapT"></p></section>
       <div class="now4" id="dNow" role="group" aria-label="현장별 현황"></div>
       <div class="dgrid"><div class="dcol"><section class="box" id="dTodo"></section><section class="box" id="dHaz"></section><section class="box" id="dLoan"></section></div><div class="dcol">
-        ${mgr && !admin && html`<section class="box" id="dMem"></section>`}<section class="box" id="dLearn"></section><section class="box" id="dCal"></section><section class="box" id="dIdea"></section></div></div>
+        ${mgr && !admin && html`<section class="box" id="dMem"></section>`}<section class="box" id="dLearn"></section><section class="box" id="dCal"></section><section class="box" id="dIdea"></section><section class="box"><div class="bh"><h3>사용 방법 안내서</h3>${guideA('btn sm', '안내서 열기')}</div><p class="hint" data-guidet>${guideTxt()}</p></section></div></div>
       <section class="box" id="dWx"></section>`);
     dmaps = ks.map(k => {
       const el = $('#dMap' + k), p = dPh(k), o = { k, p, no: photos[k], pins: [] };
@@ -1280,6 +1280,14 @@
     });
     drawDash();
   }
+  /* ===== 사용 방법 안내서: guide.pdf 를 바꿔 올리면 guide.json 의 표시가 달라져 늘 최신본이 열림 ===== */
+  let guide = null;
+  const guideUrl = () => 'guide.pdf' + (guide ? '?v=' + guide.v : ''), guideTxt = () => guide ? `${guide.date.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1. $2. $3.')} 갱신 · ${guide.pages}쪽 PDF` : 'PDF';
+  const guideA = (cls, t) => html`<a class="${cls}" data-guide href="${guideUrl()}" target="_blank" rel="noopener">${t}</a>`;
+  const guideLoad = () => fetch('guide.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(g => {
+    if (!g || !/^[0-9a-f]{8,64}$/.test(g.v) || !/^\d{4}-\d\d-\d\d$/.test(g.date) || guide && guide.v === g.v) return;
+    guide = g; document.querySelectorAll('[data-guide]').forEach(a => { a.href = guideUrl(); }); document.querySelectorAll('[data-guidet]').forEach(e => { e.textContent = guideTxt(); });
+  }).catch(() => {});
   /* ===== 의견함: 플랫폼을 쓰면서 고칠 점. 보낸 사람과 총괄 관리자만 봄(서버 규칙도 같음) ===== */
   const IK = ['고칠 점', '추가할 기능', '안 되는 것', '기타'], IST = { plan: '반영 예정', done: '반영 완료', hold: '보류' };
   const ideaSt = x => IST[x.st] || (admin ? '새 의견' : '접수'), ideaList = () => list(ideas).sort((a, b) => !!a.st - !!b.st || b.at - a.at), ideaNew = () => admin ? ideaList().filter(x => !x.st).length : 0;
@@ -2007,8 +2015,9 @@
   const sosList = () => list(sos).sort((a, b) => b.at - a.at);
   const sosTodo = () => !chief() ? [] : sosList().filter(s => !s.end && s.site !== mySite() && !(s.help || {})[mySite()]);
   const goodsOf = s => Object.entries(s.goods || {}).map(([k, g]) => ({ k, ...g }));
-  const needText = s => [s.people > 0 && `인원 ${s.people}명`, ...goodsOf(s).map(g => `${g.name} ${g.qty}${g.unit}`)].filter(Boolean).join(', ');
-  const helpText = (s, h) => [h.people > 0 && `인원 ${h.people}명`, ...goodsOf(s).filter(g => (h.goods || {})[g.k]).map(g => `${g.name} ${h.goods[g.k]}${g.unit}`)].filter(Boolean).join(', ') || '지원 어려움';
+  /* 물자는 이름만 주고받음. 인원·수량이 적힌 것은 버전 54까지의 옛 기록 */
+  const needText = s => [s.people > 0 && `인원 ${s.people}명`, ...goodsOf(s).map(g => g.qty ? `${g.name} ${g.qty}${g.unit}` : g.name)].filter(Boolean).join(', ');
+  const helpText = (s, h) => [h.people > 0 && `인원 ${h.people}명`, ...goodsOf(s).filter(g => (h.goods || {})[g.k]).map(g => h.goods[g.k] === true ? g.name : `${g.name} ${h.goods[g.k]}${g.unit || ''}`)].filter(Boolean).join(', ') || '지원 어려움';
   const noChief = () => CFG.order.filter(k => k !== mySite() && !Object.keys(mgrs[k] || {}).length);   // 알림을 받을 관리자가 없는 현장
   function watchSos() {
     if (offSos) offSos(); offSos = null; sos = null; if (!admin) mgrs = {};
@@ -2036,10 +2045,10 @@
     }
   }
   function sosCard(s) {
-    const own = s.site === mySite(), mine = (s.help || {})[mySite()], hs = Object.values(s.help || {}), sum = f => hs.reduce((a, h) => a + (f(h) || 0), 0);
-    const need = [s.people > 0 && ['지원 인원', s.people, '명', sum(h => h.people)], ...goodsOf(s).map(g => [g.name, g.qty, g.unit, sum(h => (h.goods || {})[g.k])])].filter(Boolean);
+    const own = s.site === mySite(), mine = (s.help || {})[mySite()], who = f => CFG.order.filter(k => (s.help || {})[k] && f(s.help[k])).map(k => site(k).name).join(', ');
+    const need = [s.people > 0 && [`인원 ${s.people}명`, who(h => h.people > 0)], ...goodsOf(s).map(g => [g.qty ? `${g.name} ${g.qty}${g.unit}` : g.name, who(h => (h.goods || {})[g.k])])].filter(Boolean);
     return html`<li class="loan ${!s.end && 'urgent'}"><div class="lh">${chip(s.site)}<b>지원 요청</b><span class="st ${s.end ? 'done' : 'no'}">${!s.end ? '진행 중' : s.end.kind === 'end' ? '상황 해제' : '지원 취소'}</span></div>
-      <table class="need"><thead><tr><th>필요한 지원</th><th>요청</th><th>회신 합계</th></tr></thead><tbody>${need.map(([n, q, u, g]) => html`<tr><td>${n}</td><td>${q}${u}</td><td class="${g >= q ? 'full' : 'short'}">${g}${u}</td></tr>`)}</tbody></table>
+      <table class="need nm"><thead><tr><th>필요 물자</th><th>지원하는 현장</th></tr></thead><tbody>${need.map(([n, w]) => html`<tr><td>${n}</td><td class="${w ? 'full' : 'short'}">${w || '아직 없음'}</td></tr>`)}</tbody></table>
       <p class="ld">${s.place && html`<b>모일 위치: ${s.place}</b><br>`}요청 ${when(s.at)} ${person(s.site, s.byTitle, s.byName)} ${tel(s.byPhone)}
         ${s.end && html`<br>${s.end.kind === 'end' ? '상황 해제' : '지원 취소'} ${when(s.end.at)} ${person(s.site, s.end.title, s.end.name)}`}</p>
       <ul class="help">${CFG.order.filter(k => k !== s.site).map(k => { const h = (s.help || {})[k]; return html`<li>${chip(k)} <div>${h ? html`<b>${helpText(s, h)}</b>${h.memo && html`<br>${h.memo}`}<small>${when(h.at)} ${h.title || ''} ${h.name} ${tel(h.phone)}</small>` : html`<span class="hint">${s.end ? '회신 없음' : (chief() || hq()) && k !== mySite() && !Object.keys(mgrs[k] || {}).length ? '지정된 관리자 없음. 전화로 연락해 주세요' : '회신 대기'}</span>`}</div></li>`; })}</ul>
@@ -2047,7 +2056,7 @@
   }
   function viewSos() {
     const boss = chief(), see = boss || hq();
-    const note = html`<div class="card"><p><b>지원 요청은 현장 관리자가 보냅니다.</b></p><p>인원이나 물자 지원이 필요하면 ${site(mySite()).name} 현장 관리자에게 바로 알려 주세요. 우리 현장이 보낸 요청은 여기에서 보고 취소할 수 있습니다.</p></div>`;
+    const note = html`<div class="card"><p><b>지원 요청은 현장 관리자가 보냅니다.</b></p><p>물자 지원이 필요하면 ${site(mySite()).name} 현장 관리자에게 바로 알려 주세요. 우리 현장이 보낸 요청은 여기에서 보고 취소할 수 있습니다.</p></div>`;
     const a = sosList(), on = a.filter(s => !s.end), old = a.filter(s => s.end), wasOpen = !!$('#sosOld[open]'), to = on.filter(s => s.site !== mySite()), my = on.filter(s => s.site === mySite());
     put($('#main'), html`<div class="mhead"><h2>SOS 지원 요청</h2>${boss && html`<button class="btn sosb" data-act="sosNew">지원 요청하기</button>`}</div>
       ${hq() ? html`<p class="hint">모든 현장의 지원 요청과 회신을 봅니다. 본사 담당자에게는 휴대폰 알림이 가지 않습니다.</p>` : boss ? html`<p class="hint">다른 현장 관리자에게 바로 알림이 갑니다. 현장 관리자와 우리 현장 이용자, 본사 담당자만 볼 수 있습니다. 119 신고가 필요하면 먼저 신고하세요.</p>` : note}
@@ -2061,46 +2070,40 @@
   const signer = () => ({ by: authUser.uid, name: me.name, title: me.title || null, at: DB.now() });
   function sosNew() {
     const miss = noChief();
-    const line = () => html`<div class="three gd"><label>물자<input data-k="name" maxlength="60" placeholder="예: 들것"></label><label>수량<input data-k="qty" type="number" inputmode="numeric" min="1" max="99999" step="1"></label>${unitField(UNITS[0], 'data-k="unit"')}</div>`;
+    const line = () => html`<input class="gd" maxlength="60" placeholder="예: 들것" aria-label="필요 물자 이름">`;
     openDlg(html`<form id="f"><h2>SOS 지원 요청</h2><p>${chip(mySite())}</p>
-      <p class="note">사고 내용과 다친 사람 정보는 적지 마세요. 필요한 인원과 물자만 보냅니다.</p>
+      <p class="note">사고 내용과 다친 사람 정보는 적지 마세요. 필요한 물자 이름만 보냅니다.</p>
       ${miss.length > 0 && html`<p class="err2" role="alert">${miss.map(k => site(k).name).join(', ')}에는 지정된 관리자가 없어 알림이 가지 않습니다. 전화로도 연락해 주세요.</p>`}
-      <label>지원 인원 <small>필요 없으면 비워 두세요</small><input name="people" type="number" inputmode="numeric" min="0" max="999" step="1" placeholder="명"></label>
-      <fieldset><legend>필요 물자</legend><div id="gds"></div></fieldset><button type="button" class="btn" id="more">물자 추가</button>
+      <fieldset><legend>필요 물자 <small>한 칸에 하나씩 적습니다</small></legend><div id="gds"></div></fieldset><button type="button" class="btn" id="more">물자 추가</button>
       <label>모일 위치 <small>(선택)</small><input name="place" maxlength="80" placeholder="예: 2번 게이트 앞"></label>
       <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="submit" class="btn sosb">요청 보내기</button></div></form>`);
     const f = $('#f'), box = $('#gds'), add = () => { box.insertAdjacentHTML('beforeend', esc(line())); $('#more').hidden = box.children.length >= 10; };
-    add(); $('#more').onclick = () => { add(); box.lastElementChild.querySelector('input').focus(); };
+    add(); $('#more').onclick = () => { add(); box.lastElementChild.focus(); };
     onSubmit(f, async d => {
-      need(); const goods = {}, people = +d.people || 0;
-      [...box.children].forEach((r, i) => {
-        const v = k => r.querySelector(`[data-k=${k}]`).value.trim(); if (!v('name') && !v('qty')) return;
-        if (!v('name') || !v('qty') || !v('unit')) throw say('물자는 이름, 수량, 단위를 모두 적어 주세요.');
-        goods['g' + i] = { name: v('name'), qty: +v('qty'), unit: v('unit') };
-      });
-      if (!people && !Object.keys(goods).length) throw say('필요한 인원이나 물자를 적어 주세요.');
+      need(); const names = [...new Set([...box.children].map(r => r.value.trim()).filter(Boolean))];
+      if (!names.length) throw say('필요한 물자를 적어 주세요.');
+      const goods = Object.fromEntries(names.map((name, i) => ['g' + i, { name }]));
       const k = DB.key(), g = signer();
-      await DB.update({ ['sos/' + k]: { site: mySite(), by: g.by, byName: g.name, byTitle: g.title, byPhone: me.phone || null, at: g.at, people, goods: Object.keys(goods).length ? goods : null, place: d.place.trim() || null } });
+      await DB.update({ ['sos/' + k]: { site: mySite(), by: g.by, byName: g.name, byTitle: g.title, byPhone: me.phone || null, at: g.at, goods, place: d.place.trim() || null } });
       dlg.close(); toast('지원을 요청했습니다. 회신이 늦으면 전화로도 연락해 주세요.'); sosSent('sos', k);
     });
   }
   function sosHelp(id) {
-    const s = sos[id], h = (s.help || {})[mySite()] || {}, have = n => list(items).filter(i => i.site === mySite() && i.name === n).reduce((a, i) => a + free(i), 0);
+    const s = sos[id], h = (s.help || {})[mySite()] || {}, have = n => list(items).some(i => i.site === mySite() && i.name === n && free(i) > 0);
     openDlg(html`<form id="f"><h2>지원 내용 작성</h2><p>${chip(s.site)} ${needText(s)}${s.place && html`<br><span class="hint">모일 위치: ${s.place}</span>`}</p>
-      <label>보낼 인원 <small>${s.people > 0 ? `요청 ${s.people}명` : '인원 요청은 없습니다'}</small><input name="people" type="number" inputmode="numeric" min="0" max="999" step="1" value="${h.people || ''}" placeholder="명"></label>
-      ${goodsOf(s).length > 0 && html`<fieldset><legend>보낼 수 있는 물자</legend><div class="gives">${goodsOf(s).map(g => html`<label><span>${g.name} <small>요청 ${g.qty}${g.unit}${have(g.name) > 0 && ` · 우리 현장 ${have(g.name)}${g.unit}`}</small></span><input name="${g.k}" type="number" inputmode="numeric" min="0" max="${g.qty}" step="1" value="${(h.goods || {})[g.k] || ''}" placeholder="0" aria-label="${g.name} 보낼 수량"></label>`)}</div></fieldset>`}
+      ${goodsOf(s).length > 0 && html`<fieldset class="saws"><legend class="lb">지원할 수 있는 물자</legend>${goodsOf(s).map(g => html`<label class="check"><input type="checkbox" name="${g.k}" ${(h.goods || {})[g.k] && new Raw('checked')}><span>${g.name}${have(g.name) && html` <small>우리 현장 자재에 있음</small>`}</span></label>`)}</fieldset>`}
       <label>전달 사항 <small>(선택)</small><input name="memo" maxlength="100" value="${h.memo}" placeholder="예: 10분 뒤 도착"></label>
       <p class="err" role="alert"></p><div class="btns"><button type="button" class="btn" data-close>닫기</button><button type="button" class="btn" id="cant">지원 어려움</button><button type="submit" class="btn main">보내기</button></div></form>`);
-    const f = $('#f'), send = async (people, goods, memo) => {
-      need(); await DB.update({ [`sos/${id}/help/${mySite()}`]: { ...signer(), phone: me.phone || null, people, goods: Object.keys(goods).length ? goods : null, memo: memo || null } });
+    const f = $('#f'), send = async (goods, memo) => {
+      need(); await DB.update({ [`sos/${id}/help/${mySite()}`]: { ...signer(), phone: me.phone || null, goods: Object.keys(goods).length ? goods : null, memo: memo || null } });
       dlg.close(); toast(`${site(s.site).name}에 회신했습니다.`); sosSent('sosHelp', id);
     };
     onSubmit(f, async d => {
-      const goods = Object.fromEntries(goodsOf(s).filter(g => +d[g.k] > 0).map(g => [g.k, +d[g.k]]));
-      if (!(+d.people > 0) && !Object.keys(goods).length) throw say('보낼 인원이나 물자를 적거나 ‘지원 어려움’을 눌러 주세요.');
-      await send(+d.people || 0, goods, d.memo.trim());
+      const goods = Object.fromEntries(goodsOf(s).filter(g => d[g.k]).map(g => [g.k, true]));
+      if (!Object.keys(goods).length) throw say('지원할 물자를 고르거나 ‘지원 어려움’을 눌러 주세요.');
+      await send(goods, d.memo.trim());
     });
-    $('#cant').onclick = async e => { e.target.disabled = true; try { await send(0, {}, f.memo.value.trim()); } catch (x) { $('.err', f).textContent = x.say || why(x); e.target.disabled = false; } };
+    $('#cant').onclick = async e => { e.target.disabled = true; try { await send({}, f.memo.value.trim()); } catch (x) { $('.err', f).textContent = x.say || why(x); e.target.disabled = false; } };
   }
   function sosEnd(id, kind) {
     const s = sos[id], t = kind === 'end' ? '상황 해제' : '지원 취소';
@@ -2154,7 +2157,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 54;   // sw.js 의 CACHE 번호와 같게
+  const VER = 55;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = hq() ? [
@@ -2182,6 +2185,7 @@
           ${pushErr && !push && !pushBusy && html`<p class="err" role="alert">${pushErr}</p>`}
           ${SAM && !push && !pushBusy && !hq() && html`<div class="line"><span>삼성 인터넷 사용 중 <small>알림이 안 켜지면 Chrome으로 여세요</small></span>${toChrome()}</div>`}
           <div class="line"><span>앱 설치 <small>홈 화면에서 바로 엽니다</small></span>${installed() ? html`<b class="on">설치됨</b>` : html`<button class="btn sm" data-act="${installEvt ? 'install' : 'howInstall'}">${installEvt ? '설치' : '설치 방법'}</button>`}</div>
+          <div class="line"><span>사용 방법 안내서 <small data-guidet>${guideTxt()}</small></span>${guideA('btn sm', '열기')}</div>
           ${admin && html`<div class="line"><span>이용자 접근 <small>${shut() ? `수정 중 · ${hm(maint.until)}에 자동으로 열림` : '플랫폼을 수정하는 동안 막습니다'}</small></span>${shut() ? html`<button class="btn sm main" data-act="shutOff">다시 열기</button>` : html`<button class="btn sm" data-act="shutOn">막기</button>`}</div>`}</section>
       </div>`);
   }
@@ -2271,6 +2275,7 @@
     }).catch(e => console.warn('sw', e));
   }
   if (!CFG.firebase.apiKey && !window.LOCAL_TEST) return put(app, html`<main class="gate">${head}<div class="card"><h2>아직 서버가 연결되지 않았습니다</h2><p>설치_안내.md 순서대로 config.js를 채우면 열립니다.</p></div></main>`);
+  guideLoad();
   let maintSub = false;
   DB.init(u => {
     authUser = u; if (!signing) enter(u);
@@ -2281,6 +2286,6 @@
   let idle;
   document.addEventListener('visibilitychange', () => {
     clearTimeout(idle);
-    if (!document.hidden) { DB.online(true); pushAuto(); if (reg) reg.update().catch(() => {}); } else if (DB.pushOn()) idle = setTimeout(() => DB.online(false), 60000);
+    if (!document.hidden) { DB.online(true); pushAuto(); guideLoad(); if (reg) reg.update().catch(() => {}); } else if (DB.pushOn()) idle = setTimeout(() => DB.online(false), 60000);
   });
 })();
