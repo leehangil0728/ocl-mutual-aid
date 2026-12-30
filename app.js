@@ -53,9 +53,9 @@
   const loanList = () => list(loans).sort((a, b) => b.at - a.at);
   const todo = () => loanList().filter(l => l.from === mySite() && (l.status === 'req' || l.status === 'ok' || l.status === 'ret' || late(l)) || l.to === mySite() && l.status === 'lent' && late(l));
   const pending = () => list(users).filter(u => u.status === 'pending');
-  /* 현장 관리자는 자기 현장의 안전·보건관리자만 승인. 서버 규칙도 같음 */
-  const TITLES = ['안전관리자', '보건관리자', '안전보건책임자'], OKT = TITLES.slice(0, 2);   // OKT: 현장 관리자가 승인하고 전문강사를 맡는 직책
-  const canOk = u => admin || (mgr && u.site === mySite() && OKT.includes(u.title));
+  /* 현장 관리자는 자기 현장의 안전관리자·보건관리자·안전보건책임자만 승인. 서버 규칙도 같음 */
+  const TITLES = ['안전관리자', '보건관리자', '안전보건책임자'], OKT = TITLES.slice(0, 2);   // OKT: 전문강사를 맡는 직책
+  const canOk = u => admin || (mgr && u.site === mySite() && TITLES.includes(u.title));
   const canPhoto = k => admin || (mgr && k === mySite());
   const titleField = v => html`<label>직책<select name="title">${TITLES.map(t => html`<option ${t === v && new Raw('selected')}>${t}</option>`)}<option value="" ${v && !TITLES.includes(v) && new Raw('selected')}>기타 (직접 입력)</option></select></label>
     <label class="t2">직책 직접 입력<input name="title2" maxlength="30" value="${TITLES.includes(v) ? '' : v}" placeholder="예: 공사담당"></label>`;
@@ -2133,7 +2133,7 @@
     const shutG = [...document.querySelectorAll('.site-users:not([open])')].map(e => e.dataset.k);
     const groups = [...CFG.order, HQ].map(k => ({ k, a: rest.filter(u => u.site === k).sort((a, b) => (b.status === 'approved') - (a.status === 'approved') || lead(b) - lead(a)) })).filter(g => admin || g.a.length);
     put($('#main'), html`<div class="mhead"><h2>${admin ? '가입자' : `${nameW(mySite())} 가입자`}</h2></div>
-      ${admin && html`<p class="hint">소속을 ‘본사 담당자’로 두면 모든 현장의 자료를 볼 수 있고, 등록과 수정은 할 수 없습니다.</p>`}${!admin && html`<p class="hint">우리 현장에 가입한 사람이 모두 나옵니다. 안전관리자와 보건관리자의 가입은 여기에서 승인합니다.</p>`}
+      ${admin && html`<p class="hint">소속을 ‘본사 담당자’로 두면 모든 현장의 자료를 볼 수 있고, 등록과 수정은 할 수 없습니다.</p>`}${!admin && html`<p class="hint">우리 현장에 가입한 사람이 모두 나옵니다. 안전관리자, 보건관리자, 안전보건책임자의 가입은 여기에서 승인합니다.</p>`}
       ${(admin || w.length > 0) && html`<section><h3>승인 대기${w.length > 0 && html` <span class="num">${w.length}</span>`}</h3>
       ${w.length ? html`<ul class="users">${w.map(u => html`<li class="pd">${info(u)}<div class="ac">${admin && mover(u)}${canOk(u) ? html`<button class="btn main sm" data-act="ok" data-id="${u.id}">${u.site === HQ ? '본사 담당자로 승인' : '승인'}</button><button class="btn sm" data-act="reject" data-id="${u.id}">거절</button>` : html`<span class="hint">${CFG.approver} 승인 대상</span>`}</div></li>`)}</ul>` : html`<p class="empty">기다리는 신청이 없습니다.</p>`}</section>`}
       ${news.length > 0 && html`<section><h3>정보를 수정한 사람 <span class="num">${news.length}</span></h3><ul class="users">${news.map(editRow)}</ul></section>`}
@@ -2152,7 +2152,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 52;   // sw.js 의 CACHE 번호와 같게
+  const VER = 53;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = hq() ? [
