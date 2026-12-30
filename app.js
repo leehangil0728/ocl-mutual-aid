@@ -545,7 +545,7 @@
     photoOf(s).then(p => {
       if (!f.isConnected) return;
       ph = p; $('#pickh', f).textContent = p ? '현장 전경사진' : '위치도';
-      m = MapView($('#pick', f), { focus: s, photo: p, onPick(x, y) { const g = gateAs(s, f.place.value); if (g) return toast(`‘${g.name}’에 있는 자재는 게이트 자리에 표시됩니다. 다른 자리에 두려면 보관 위치 이름을 바꿔 주세요.`, true); Object.assign(own, unpos(p, x, y, s)); touched = true; show(); } }); show();
+      m = MapView($('#pick', f), { focus: s, photo: p, gates: gatesOn([s], p), onPick(x, y) { const g = gateAs(s, f.place.value); if (g) return toast(`‘${g.name}’에 있는 자재는 게이트 자리에 표시됩니다. 다른 자리에 두려면 보관 위치 이름을 바꿔 주세요.`, true); Object.assign(own, unpos(p, x, y, s)); touched = true; show(); } }); show();
     });
     const show = () => { const g = gateAs(s, f.place.value); f.querySelectorAll('[data-g]').forEach(b => b.setAttribute('aria-pressed', !!g && b.dataset.g === g.name)); if (!m) return; const xy = pos(ph, g || own, s); m.setPins(xy ? [{ x: xy[0], y: xy[1], site: s }] : []); $('#pickt', f).textContent = g ? `‘${g.name}’ 자리에 표시됩니다. 게이트를 옮기면 자재도 함께 옮겨집니다.` : xy ? '위치를 표시했습니다. 다시 누르면 옮겨집니다.' : '화면을 끌어서 움직이고, + 로 확대할 수 있습니다.'; };
     /* 이미 등록한 보관 위치를 고르면 지도 위치도 따라옴 */
@@ -904,11 +904,12 @@
     try { need(); await DB.update(m); placing = false; spotKey = key; viewMap(); toast('위치를 옮겼습니다.'); } catch (x) { toast(x.say || why(x), true); }
   }
   let spotKey = null, maps = [], rows = [];   // maps: 지금 보이는 현장별 지도 {k 현장, p 전경사진, m 지도, s 핀, g 게이트}, rows: 아래 목록의 위치
-  /* 이 현장 지도의 바탕. '전체'에서는 대시보드처럼 맞춰 둔 전경사진, 없으면 항공 위치도. 사진 밖에 자재가 있으면 항공 위치도 */
+  /* 이 현장 지도의 바탕. '전체'에서도 전경사진. 전체 지도와 맞추지 않았으면 자재 자리가 더 많이 찍힌 쪽. 사진 밖에 자재나 게이트가 있으면 항공 위치도 */
   function baseOf(k) {
     if (F.map !== 'all') return nowPhoto();
-    const p = photos[k]; if (!p || off(k)) return p || null; if (!fits[k]) return null;
-    return list(items).filter(i => i.site === k).map(locOf).every(i => { if (i.px != null || i.x == null) return true; const q = toPh(k, p, i.x, i.y); return q && q[0] >= 0 && q[0] <= 1000 && q[1] >= 0 && q[1] <= 1000 * p.h / p.w; }) ? p : null;
+    const p = photos[k]; if (!p || off(k)) return p || null; const its = list(items).filter(i => i.site === k).map(locOf), g = gateList(k);
+    if (!fits[k]) { const a = its.length ? its : g, n = c => a.filter(i => i[c] != null).length; return n('px') >= n('x') ? p : null; }
+    return [...its, ...g].every(i => { if (i.px != null || i.x == null) return true; const q = toPh(k, p, i.x, i.y); return q && q[0] >= 0 && q[0] <= 1000 && q[1] >= 0 && q[1] <= 1000 * p.h / p.w; }) ? p : null;
   }
   function spotsOf(v, ph, far) {   // v: 현장, far: 자리가 없는 자재도 가운데 핀으로
     const g = {}, no = {};
@@ -931,12 +932,13 @@
     rows = []; let now = null;
     for (const o of maps) {
       const r = spotsOf(o.k, o.p, F.map === 'all'), g = gatesOn([o.k], o.p); o.s = r.spots;
-      o.g = placing || gateAt ? g : g.filter(x => atGate(o.k, x.name).length);   // 평소에는 자재가 있는 게이트만
+      o.g = g;   // 가까운 게이트를 볼 수 있게 자재가 없는 게이트도 항상
       rows.push(...[...o.s.filter(s => !s.auto), ...r.lost.map(s => ({ ...s, no: true }))].sort((a, b) => a.place.localeCompare(b.place, 'ko', { numeric: true })));
       now = now || o.s.find(s => s.key === spotKey);
       if (o.m) o.m.setPins(o.s.map(s => ({ ...s, n: s.a.length, col: s.key === spotKey ? '#FFC400' : null, label: `${site(s.site).name} ${s.place}${s.auto ? '' : ` 자재 ${s.a.length}종`}` })), [], o.g);
     }
-    $('#mTip').textContent = now ? `노란 핀: ${site(now.site).name} ${now.place}` : maps.some(o => o.s.length) ? '자재가 있는 곳 · 숫자는 물품 종류의 수 · 핀을 누르면 물품과 수량' : '표시할 자재가 없습니다.';
+    const g1 = maps.flatMap(o => o.g)[0], gt = g1 ? ` · 네모(${MapView.gate(g1.name)})는 게이트` : '', lost = maps.flatMap(o => o.m ? gateList(o.k).filter(g => !o.g.some(x => x.id === g.id)).map(g => `${F.map === 'all' ? site(o.k).name + ' ' : ''}${g.name}`) : []), ng = maps.filter(o => !gateList(o.k).length).map(o => site(o.k).name), gn = ng.length ? ` · 게이트 미등록: ${F.map === 'all' ? ng.join(', ') : '게이트를 등록하면 여기에 나옵니다'}` : '';
+    $('#mTip').textContent = (now ? `노란 핀: ${site(now.site).name} ${now.place}` : maps.some(o => o.s.length) ? '동그란 핀은 자재 · 숫자는 물품 종류의 수 · 누르면 물품과 수량' : '표시할 자재가 없습니다.') + gt + (lost.length ? ` · 이 지도에 자리 없는 게이트: ${lost.join(', ')}` : '') + gn;
     spotList();
   }
   /* 지도 아래: 현장마다 카드 하나에 위치와 물품·수량 */
@@ -1246,7 +1248,7 @@
     const p = photos[k]; if (!p || off(k)) return p || null; if (!fits[k]) return null;
     return list(hazOf(today())).every(h => h.site !== k || h.x == null || zoneOf(h).every(o => { if (o === 'all') return true; const q = toPh(k, p, ...midOf(o, k)); return q && q[0] >= 0 && q[0] <= 1000 && q[1] >= 0 && q[1] <= 1000 * p.h / p.w; })) ? p : null;
   }
-  const toPh = (k, p, x, y) => { const q = fits[k].raw.back(x, y); return q && [q[0], q[1] * p.h / p.w]; };
+  const toPh = (k, p, x, y) => { const q = fits[k] && fits[k].raw.back(x, y); return q && [q[0], q[1] * p.h / p.w]; };
   const midPh = (k, p) => !p || off(k) ? midK(k) : toPh(k, p, ...midK(k)) || [500, 500 * p.h / p.w];
   /* 고위험작업의 점·구간(항공 좌표)을 지금 보는 바탕의 좌표로. 현장 전체는 부지 경계 모양대로 */
   function zonesOn(h, p) {
@@ -2152,7 +2154,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 53;   // sw.js 의 CACHE 번호와 같게
+  const VER = 54;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = hq() ? [
