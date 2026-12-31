@@ -403,7 +403,7 @@
       <nav id="sub"></nav>
       <div id="bars"></div>
       <main id="main" tabindex="-1"></main>
-      <footer class="ft"><img src="slogan.png" alt="IPARK 삶을 바꾸는 비전" width="724" height="72"><span>시티오씨엘 7·8·9단지 · 용현학익1블럭부지조성공사 · 송도역세권구역도시개발사업부지조성공사 공조</span>${guideA('', '사용 방법 안내서')}<a href="privacy.html">개인정보 안내</a></footer>`);
+      <footer class="ft"><img src="slogan.png" alt="IPARK 삶을 바꾸는 비전" width="724" height="72"><span>시티오씨엘 7·8·9단지 · 용현학익1블럭부지조성공사 · 송도역세권구역도시개발사업부지조성공사 공조</span>${guideA('', '짧은 안내서', 1)}${guideA('', '자세한 안내서')}<a href="privacy.html">개인정보 안내</a></footer>`);
     draw(true);
   }
   function render() { if ($('#main')) draw(false); }
@@ -1292,7 +1292,7 @@
         <ul class="leg" id="dLeg" aria-label="지도 표시"></ul><p class="hint" id="dMapT"></p></section>
       <div class="now4" id="dNow" role="group" aria-label="현장별 현황"></div>
       <div class="dgrid"><div class="dcol"><section class="box" id="dTodo"></section><section class="box" id="dHaz"></section><section class="box" id="dLoan"></section></div><div class="dcol">
-        ${mgr && !admin && html`<section class="box" id="dMem"></section>`}<section class="box" id="dLearn"></section><section class="box" id="dCal"></section><section class="box" id="dIdea"></section><section class="box"><div class="bh"><h3>사용 방법 안내서</h3>${guideA('btn sm', '안내서 열기')}</div><p class="hint" data-guidet>${guideTxt()}</p></section></div></div>
+        ${mgr && !admin && html`<section class="box" id="dMem"></section>`}<section class="box" id="dLearn"></section><section class="box" id="dCal"></section><section class="box" id="dIdea"></section><section class="box"><h3>사용 방법 안내서</h3>${guideLines()}</section></div></div>
       <section class="box" id="dWx"></section>`);
     dmaps = ks.map(k => {
       const el = $('#dMap' + k), p = dPh(k), o = { k, p, no: photos[k], pins: [] };
@@ -1303,11 +1303,13 @@
   }
   /* ===== 사용 방법 안내서: guide.pdf 를 바꿔 올리면 guide.json 의 표시가 달라져 늘 최신본이 열림 ===== */
   let guide = null;
-  const guideUrl = () => 'guide.pdf' + (guide ? '?v=' + guide.v : ''), guideTxt = () => guide ? `${guide.date.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1. $2. $3.')} 갱신 · ${guide.pages}쪽 PDF` : 'PDF';
-  const guideA = (cls, t) => html`<a class="${cls}" data-guide href="${guideUrl()}" target="_blank" rel="noopener">${t}</a>`;
+  const guideOf = s => guide && (s ? guide.short : guide), guideUrl = s => (s ? 'guide-short.pdf' : 'guide.pdf') + (guideOf(s) ? '?v=' + guideOf(s).v : ''), guideTxt = s => guideOf(s) ? `${guideOf(s).pages}쪽 · ${guideOf(s).date.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1. $2. $3.')} 갱신` : 'PDF';
+  const guideA = (cls, t, s = '', al = t) => html`<a class="${cls}" aria-label="${al}" data-guide="${s}" href="${guideUrl(s)}" target="_blank" rel="noopener">${t}</a>`;
+  const guideLines = () => [['짧은 안내서', 1, '처음 쓰는 분은 이것부터 보세요'], ['자세한 안내서', '', '필요한 기능만 찾아보세요']].map(([t, s, h]) => html`<div class="line"><span>${t} <small>${h}</small><small data-guidet="${s}">${guideTxt(s)}</small></span>${guideA(s ? 'btn sm main' : 'btn sm', '열기', s, t + ' 열기')}</div>`);
   const guideLoad = () => fetch('guide.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(g => {
-    if (!g || !/^[0-9a-f]{8,64}$/.test(g.v) || !/^\d{4}-\d\d-\d\d$/.test(g.date) || guide && guide.v === g.v) return;
-    guide = g; document.querySelectorAll('[data-guide]').forEach(a => { a.href = guideUrl(); }); document.querySelectorAll('[data-guidet]').forEach(e => { e.textContent = guideTxt(); });
+    const ok = x => x && /^[0-9a-f]{8,64}$/.test(x.v) && /^\d{4}-\d\d-\d\d$/.test(x.date);
+    if (!ok(g) || !ok(g.short) || guide && guide.v === g.v && guide.short.v === g.short.v) return;
+    guide = g; document.querySelectorAll('[data-guide]').forEach(a => { a.href = guideUrl(a.dataset.guide); }); document.querySelectorAll('[data-guidet]').forEach(e => { e.textContent = guideTxt(e.dataset.guidet); });
   }).catch(() => {});
   /* ===== 의견함: 플랫폼을 쓰면서 고칠 점. 내용(ideas)은 승인된 모두가 보고, 올린 사람 이름(ideaBy)은 본인과 총괄 관리자만 받음(서버 규칙도 같음) ===== */
   const IK = ['고칠 점', '추가할 기능', '안 되는 것', '기타'], IST = { plan: '반영 예정', done: '반영 완료', hold: '보류' };
@@ -2194,7 +2196,7 @@
 
   /* ===== 내 정보 =====
      한 화면에 다 보이게: 내 카드 + 우리 현장 요약 + 앱·알림. 가끔 쓰는 입력은 창으로 띄움 */
-  const VER = 57;   // sw.js 의 CACHE 번호와 같게
+  const VER = 58;   // sw.js 의 CACHE 번호와 같게
   let devs = 0;
   function viewMe() {
     const ls = loanList(), s = mySite(), stat = hq() ? [
@@ -2222,7 +2224,7 @@
           ${pushErr && !push && !pushBusy && html`<p class="err" role="alert">${pushErr}</p>`}
           ${SAM && !push && !pushBusy && !hq() && html`<div class="line"><span>삼성 인터넷 사용 중 <small>알림이 안 켜지면 Chrome으로 여세요</small></span>${toChrome()}</div>`}
           <div class="line"><span>앱 설치 <small>홈 화면에서 바로 엽니다</small></span>${installed() ? html`<b class="on">설치됨</b>` : html`<button class="btn sm" data-act="${installEvt ? 'install' : 'howInstall'}">${installEvt ? '설치' : '설치 방법'}</button>`}</div>
-          <div class="line"><span>사용 방법 안내서 <small data-guidet>${guideTxt()}</small></span>${guideA('btn sm', '열기')}</div>
+          ${guideLines()}
           ${admin && html`<div class="line"><span>이용자 접근 <small>${shut() ? `수정 중 · ${hm(maint.until)}에 자동으로 열림` : '플랫폼을 수정하는 동안 막습니다'}</small></span>${shut() ? html`<button class="btn sm main" data-act="shutOff">다시 열기</button>` : html`<button class="btn sm" data-act="shutOn">막기</button>`}</div>`}</section>
       </div>`);
   }
